@@ -16,44 +16,14 @@
   .container { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 12px; }
 
   /* HEADER */
-  .top-header { display: flex; align-items: center; justify-content: space-between; padding: 4px 2px; gap: 8px; }
+  .top-header { display: flex; align-items: center; justify-content: space-between; padding: 4px 2px; }
   .game-name { font-size: 20px; font-weight: 800; color: #f3f4f6; letter-spacing: .3px; }
-  .header-btns { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-
   .rules-open-btn {
     background: #2b2d34; border: 1px solid #3f424e; color: #e5e7eb;
     font-size: 13px; font-weight: 600; padding: 7px 13px; border-radius: 10px;
     cursor: pointer; display: flex; align-items: center; gap: 6px;
-    height: 34px; white-space: nowrap;
   }
   .rules-open-btn:active { transform: scale(.97); }
-
-  /* ONLINE BUTTON */
-  .online-btn {
-    background: #16a34a; border: 1px solid #15803d; color: #fff;
-    font-size: 13px; font-weight: 600; padding: 7px 13px; border-radius: 10px;
-    cursor: pointer; display: flex; align-items: center; gap: 6px;
-    height: 34px; white-space: nowrap;
-    transition: background .25s ease, border-color .25s ease;
-  }
-  .online-btn:active { transform: scale(.97); }
-  .online-btn.waiting {
-    background: #ea580c; border-color: #c2410c;
-    animation: glowPulse 1.2s ease-in-out infinite;
-  }
-  .online-btn.playing {
-    background: #2563eb; border-color: #1d4ed8;
-  }
-  @keyframes glowPulse {
-    0%,100% { box-shadow: 0 0 0 0 rgba(234,88,12,.55); }
-    50%     { box-shadow: 0 0 0 8px rgba(234,88,12,0); }
-  }
-  .online-dot {
-    width: 8px; height: 8px; border-radius: 50%;
-    background: #bbf7d0; display: inline-block; flex-shrink: 0;
-  }
-  .online-btn.waiting .online-dot { animation: blinkDot .8s infinite; }
-  @keyframes blinkDot { 50% { opacity: .25; } }
 
   /* BOARD */
   .board-section {
@@ -70,6 +40,7 @@
     width: 100%; height: 100%;
   }
 
+  /* ПОЛЯ: один ярко-серый цвет, чёрные границы */
   .cell {
     position: relative;
     display: flex;
@@ -130,32 +101,6 @@
   }
   .history-strip span { color: #e5e7eb; font-weight: 500; }
 
-  /* TIMER BAR */
-  .timer-bar {
-    display: none;
-    background: #25262c; border: 1px solid #343640; border-radius: 12px;
-    padding: 10px 12px; align-items: center; gap: 10px;
-  }
-  .timer-bar.show { display: flex; }
-  .timer-item { flex: 1; text-align: center; min-width: 0; }
-  .timer-label { font-size: 10px; color: #9ca3af; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 2px; }
-  .timer-val {
-    font-size: 20px; font-weight: 800; color: #f3f4f6;
-    font-variant-numeric: tabular-nums; font-family: 'SF Mono','Courier New',monospace;
-    line-height: 1.1;
-  }
-  .timer-val.active { color: #10b981; }
-  .timer-val.low    { color: #ef4444; animation: blinkLow 1s infinite; }
-  @keyframes blinkLow { 50% { opacity: .45; } }
-  .timer-sep { font-size: 16px; color: #6b7280; flex-shrink: 0; }
-  .surrender-btn {
-    background: #dc2626; border: 1px solid #b91c1c; color: #fff;
-    font-size: 14px; font-weight: 700; padding: 9px 12px; border-radius: 10px;
-    cursor: pointer; flex-shrink: 0; display: flex; align-items: center; gap: 5px;
-    height: 44px;
-  }
-  .surrender-btn:active { transform: scale(.95); }
-
   /* CONTROLS */
   .control-block { display: flex; flex-direction: column; gap: 6px; }
   .control-label { font-size: 12.5px; color: #d1d5db; font-weight: 500; padding-left: 2px; }
@@ -166,7 +111,6 @@
     background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239ca3af' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
     background-repeat: no-repeat; background-position: right 12px center; background-size: 16px; cursor: pointer;
   }
-  .dark-select:disabled { opacity: .5; cursor: not-allowed; }
   .chips-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
   .info-chip {
     background: #25262c; border: 1px solid #3a3d48; color: #d1d5db;
@@ -223,12 +167,7 @@
 <div class="container">
   <div class="top-header">
     <div class="game-name">Прорыв</div>
-    <div class="header-btns">
-      <button class="online-btn" id="btnOnline" title="Онлайн-игра">
-        <span class="online-dot"></span>Онлайн
-      </button>
-      <button class="rules-open-btn" id="btnOpenRules">📖 Правила</button>
-    </div>
+    <button class="rules-open-btn" id="btnOpenRules">📖 Правила игры</button>
   </div>
 
   <div class="board-section">
@@ -240,20 +179,6 @@
       <div class="ranks-col" id="ranksCol"></div>
     </div>
     <div class="files-row" id="filesRow"></div>
-  </div>
-
-  <!-- ТАЙМЕР (только в онлайн-режиме) -->
-  <div class="timer-bar" id="timerBar">
-    <div class="timer-item">
-      <div class="timer-label">Вы</div>
-      <div class="timer-val" id="myClock">07:00</div>
-    </div>
-    <div class="timer-sep">⏱</div>
-    <div class="timer-item">
-      <div class="timer-label">Соперник</div>
-      <div class="timer-val" id="oppClock">07:00</div>
-    </div>
-    <button class="surrender-btn" id="btnSurrender" title="Сдаться">🏳️ Сдаться</button>
   </div>
 
   <div class="stats-row">
@@ -339,9 +264,6 @@
     <div class="rule-note">
       <b>Победа:</b> Кто первым довёл Конницу или Лучника до противоположного края — тот сразу выигрывает. Ответного хода нет.
     </div>
-    <div class="rule-note" style="border-color:#166534; background:#12231a;">
-      <b>🌐 Онлайн:</b> Нажми «Онлайн» — кнопка станет оранжевой и начнётся поиск (до 90 сек). Как только второй игрок тоже нажмёт «Онлайн» — вы мгновенно соединитесь. У каждого по <b>7 минут</b> на партию. Красная кнопка 🏳️ — сдаться.
-    </div>
     <button class="primary-modal-btn" id="btnOkRules">Понятно</button>
   </div>
 </div>
@@ -355,7 +277,6 @@
   </div>
 </div>
 
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 /* ========== ЗВУК ========== */
 class WoodSound {
@@ -527,6 +448,7 @@ function getMoves(pieces, piece) {
   return moves;
 }
 
+/* Быстрая генерация всех ходов через массив доски */
 function allMoves(pieces, color) {
   const board = new Array(64).fill(null);
   for (const p of pieces) board[p.r * 8 + p.c] = p;
@@ -743,6 +665,7 @@ function quiesce(pieces, alpha, beta, maxing, aiColor, depth) {
   const moves = allMoves(pieces, side).filter(m => m.capture);
   if (!moves.length) return stand;
 
+  // Сортируем: сначала взятия самых ценных фигур
   moves.sort((a, b) => {
     const pa = pieces.find(p => p.r === a.toR && p.c === a.toC);
     const pb = pieces.find(p => p.r === b.toR && p.c === b.toC);
@@ -942,371 +865,6 @@ function chooseAiMove(aiColor) {
   return null;
 }
 
-/* ========== ОНЛАЙН ========== */
-const LOBBY_ID = 'breakthrough-ru-lobby-v1';
-const GAME_TIME_SEC = 420;   // 7 минут
-const WAIT_TIME_MS  = 90000; // 90 секунд
-
-let onlinePeer = null;
-let onlineConn = null;
-let onlineRole = null;       // 'host' | 'guest'
-let onlineStatus = 'off';    // 'off' | 'waiting' | 'playing'
-let onlineColor = null;      // 'black' | 'white'
-let waitTimeout = null;
-let clockInterval = null;
-let clockB = GAME_TIME_SEC;
-let clockW = GAME_TIME_SEC;
-let lobbyRetries = 0;
-
-function fmtClock(sec) {
-  sec = Math.max(0, sec);
-  const m = Math.floor(sec / 60);
-  const s = sec % 60;
-  return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
-}
-
-function updateOnlineButton() {
-  const btn = document.getElementById('btnOnline');
-  if (!btn) return;
-  btn.classList.remove('waiting', 'playing');
-  if (onlineStatus === 'waiting') {
-    btn.classList.add('waiting');
-    btn.innerHTML = '<span class="online-dot"></span>Поиск...';
-  } else if (onlineStatus === 'playing') {
-    btn.classList.add('playing');
-    btn.innerHTML = '<span class="online-dot"></span>В игре';
-  } else {
-    btn.innerHTML = '<span class="online-dot"></span>Онлайн';
-  }
-}
-
-function updateClockUI() {
-  const myEl = document.getElementById('myClock');
-  const oppEl = document.getElementById('oppClock');
-  if (!myEl || !oppEl) return;
-
-  const myC  = onlineColor === 'black' ? clockB : clockW;
-  const oppC = onlineColor === 'black' ? clockW : clockB;
-
-  myEl.textContent  = fmtClock(myC);
-  oppEl.textContent = fmtClock(oppC);
-
-  const myTurn  = state.turn === onlineColor;
-  myEl.classList.toggle('active',  myTurn  && myC  > 0);
-  myEl.classList.toggle('low',     myC  <= 30);
-  oppEl.classList.toggle('active', !myTurn && oppC > 0);
-  oppEl.classList.toggle('low',    oppC <= 30);
-}
-
-function startClock() {
-  stopClock();
-  clockInterval = setInterval(() => {
-    if (onlineStatus !== 'playing' || state.gameOver) { stopClock(); return; }
-    if (state.turn === 'black') {
-      clockB--;
-      if (clockB <= 0) { clockB = 0; updateClockUI(); handleTimeout('black'); return; }
-    } else {
-      clockW--;
-      if (clockW <= 0) { clockW = 0; updateClockUI(); handleTimeout('white'); return; }
-    }
-    updateClockUI();
-  }, 1000);
-}
-
-function stopClock() {
-  if (clockInterval) { clearInterval(clockInterval); clockInterval = null; }
-}
-
-function handleTimeout(loserColor) {
-  stopClock();
-  const winnerColor = loserColor === 'black' ? 'white' : 'black';
-  const iWon = onlineColor === winnerColor;
-  const emoji = iWon ? '🏆' : '⏰';
-  const title = iWon ? 'Победа по времени!' : 'Поражение по времени';
-  const desc  = (loserColor === 'black' ? 'У чёрных' : 'У белых') + ' закончилось время.';
-  sendOnline({ type: 'game_over', emoji, title, desc });
-  endGame(emoji, title, desc);
-}
-
-function sendOnline(msg) {
-  if (onlineConn && onlineStatus === 'playing') {
-    try { onlineConn.send(msg); } catch (e) {}
-  }
-}
-
-function cleanupOnline() {
-  stopClock();
-  if (waitTimeout) { clearTimeout(waitTimeout); waitTimeout = null; }
-
-  if (onlineConn) {
-    try { onlineConn.close(); } catch (e) {}
-    onlineConn = null;
-  }
-  if (onlinePeer) {
-    try { onlinePeer.destroy(); } catch (e) {}
-    onlinePeer = null;
-  }
-
-  onlineStatus = 'off';
-  onlineRole = null;
-  onlineColor = null;
-  lobbyRetries = 0;
-
-  const tb = document.getElementById('timerBar');
-  if (tb) tb.classList.remove('show');
-
-  const sel = document.getElementById('selectMode');
-  if (sel) sel.disabled = false;
-
-  if (state.mode === 'online') {
-    state.mode = sel ? sel.value : 'ai_black';
-    const db = document.getElementById('difficultyBlock');
-    if (db) db.style.display = state.mode === 'pvp' ? 'none' : 'flex';
-  }
-
-  updateOnlineButton();
-}
-
-function startOnlineSearch() {
-  if (typeof Peer === 'undefined') {
-    document.getElementById('historyText').textContent = 'Ошибка: не загрузилась библиотека PeerJS.';
-    return;
-  }
-  onlineStatus = 'waiting';
-  lobbyRetries = 0;
-  updateOnlineButton();
-  document.getElementById('historyText').textContent = 'Поиск соперника... (до 90 сек)';
-
-  waitTimeout = setTimeout(() => {
-    if (onlineStatus === 'waiting') {
-      cleanupOnline();
-      document.getElementById('historyText').textContent =
-        'Никто не присоединился за 90 секунд. Нажмите «Онлайн» ещё раз.';
-    }
-  }, WAIT_TIME_MS);
-
-  createRandomPeerThenConnect();
-}
-
-function createRandomPeerThenConnect() {
-  const myId = 'bt-' + Math.random().toString(36).slice(2, 10) + '-' + Date.now();
-  onlinePeer = new Peer(myId);
-
-  onlinePeer.on('open', () => { connectToLobby(); });
-
-  onlinePeer.on('error', (err) => {
-    console.error('Peer error:', err);
-    if (onlineStatus === 'waiting' &&
-        (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error')) {
-      cleanupOnline();
-      document.getElementById('historyText').textContent =
-        'Ошибка сети. Проверьте интернет и попробуйте снова.';
-    }
-  });
-}
-
-function connectToLobby() {
-  if (onlineStatus !== 'waiting') return;
-
-  let handled = false;
-  const conn = onlinePeer.connect(LOBBY_ID, { reliable: true });
-
-  conn.on('open', () => {
-    handled = true;
-    onlineConn = conn;
-    onlineRole = 'guest';
-    onMatchStart();
-  });
-
-  conn.on('error', (err) => {
-    if (!handled && onlineStatus === 'waiting' && err.type === 'peer-unavailable') {
-      handled = true;
-      becomeLobbyHost();
-    }
-  });
-
-  setTimeout(() => {
-    if (!handled && onlineStatus === 'waiting') {
-      handled = true;
-      try { conn.close(); } catch (e) {}
-      becomeLobbyHost();
-    }
-  }, 3500);
-}
-
-function becomeLobbyHost() {
-  if (onlineStatus !== 'waiting') return;
-
-  if (lobbyRetries > 3) {
-    cleanupOnline();
-    document.getElementById('historyText').textContent =
-      'Игра уже идёт, попробуйте позже.';
-    return;
-  }
-  lobbyRetries++;
-
-  if (onlinePeer) { try { onlinePeer.destroy(); } catch (e) {} onlinePeer = null; }
-
-  onlinePeer = new Peer(LOBBY_ID);
-  onlineRole = 'host';
-
-  onlinePeer.on('open', () => {
-    if (onlineStatus === 'waiting') {
-      document.getElementById('historyText').textContent =
-        'Вы в лобби. Ждём соперника...';
-    }
-  });
-
-  onlinePeer.on('connection', (conn) => {
-    if (onlineStatus === 'waiting' && !onlineConn) {
-      onlineConn = conn;
-      onlineRole = 'host';
-      onMatchStart();
-    } else {
-      try { conn.close(); } catch (e) {}
-    }
-  });
-
-  onlinePeer.on('error', (err) => {
-    if (err.type === 'unavailable-id') {
-      // Кто-то другой стал хостом — пробуем присоединиться к нему
-      if (onlineStatus === 'waiting') {
-        createRandomPeerThenConnect();
-      }
-    } else {
-      console.error('Host peer error:', err);
-    }
-  });
-}
-
-function onMatchStart() {
-  if (onlineStatus !== 'waiting') return;
-  if (waitTimeout) { clearTimeout(waitTimeout); waitTimeout = null; }
-
-  onlineStatus = 'playing';
-  onlineColor = onlineRole === 'host' ? 'black' : 'white';
-
-  // Сброс игры
-  state.mode = 'online';
-  state.pieces = createPieces();
-  state.turn = 'black';
-  state.moveCount = 0;
-  state.selectedId = null;
-  state.validMoves = [];
-  state.lastMove = null;
-  state.gameOver = false;
-  state.aiThinking = false;
-
-  clockB = GAME_TIME_SEC;
-  clockW = GAME_TIME_SEC;
-
-  // Настройка соединения
-  onlineConn.on('data', onOnlineData);
-  onlineConn.on('close', onOpponentDisconnect);
-  onlineConn.on('error', (e) => { console.error('Conn error:', e); });
-
-  // UI
-  document.getElementById('selectMode').disabled = true;
-  document.getElementById('difficultyBlock').style.display = 'none';
-  document.getElementById('timerBar').classList.add('show');
-
-  document.getElementById('historyText').textContent =
-    onlineColor === 'black'
-      ? 'Вы играете за чёрных. Ваш ход!'
-      : 'Вы играете за белых. Ход соперника...';
-
-  updateOnlineButton();
-  render();
-  updateClockUI();
-  startClock();
-}
-
-function onOpponentDisconnect() {
-  if (onlineStatus === 'playing' && !state.gameOver) {
-    endGame('🏆', 'Победа!', 'Соперник покинул игру.');
-  }
-  cleanupOnline();
-}
-
-function onOnlineData(data) {
-  if (!data || typeof data !== 'object') return;
-
-  if (data.type === 'move') {
-    // Синхронизация часов
-    if (typeof data.clockB === 'number') clockB = data.clockB;
-    if (typeof data.clockW === 'number') clockW = data.clockW;
-    updateClockUI();
-
-    // Применяем ход (без отправки обратно)
-    applyOnlineMove(data);
-    return;
-  }
-
-  if (data.type === 'game_over') {
-    endGame(data.emoji || '🏆', data.title || 'Игра завершена', data.desc || '');
-    return;
-  }
-}
-
-function applyOnlineMove(data) {
-  const actor = state.pieces.find(p => p.id === data.pieceId);
-  if (!actor) return;
-
-  const fromR = actor.r, fromC = actor.c;
-
-  if (data.capture) {
-    state.pieces = state.pieces.filter(p => !(p.r === data.toR && p.c === data.toC));
-    sfx.capture();
-  } else {
-    sfx.move();
-  }
-
-  actor.r = data.toR; actor.c = data.toC;
-  state.lastMove = { fromR, fromC, toR: data.toR, toC: data.toC };
-  state.selectedId = null;
-  state.validMoves = [];
-
-  const side = actor.color === 'black' ? 'Чёрные' : 'Белые';
-  const sign = data.capture ? '×' : '→';
-  document.getElementById('historyText').textContent =
-    `${side}: ${NAMES[actor.type]} ${coord(fromR, fromC)} ${sign} ${coord(data.toR, data.toC)}`;
-
-  // Проверка победы
-  if (actor.type !== 'wall') {
-    const finishRow = actor.color === 'black' ? 7 : 0;
-    if (actor.r === finishRow) {
-      const winnerGen = actor.color === 'black' ? 'чёрных' : 'белых';
-      endGame('🏆', `Победа ${winnerGen}!`, `${NAMES[actor.type]} дошёл до финишной линии.`);
-      return;
-    }
-  }
-  if (!anyMajor(state.pieces)) {
-    endGame('🤝', 'Ничья!', 'На доске не осталось ни одной Конницы и ни одного Лучника.');
-    return;
-  }
-
-  state.turn = state.turn === 'black' ? 'white' : 'black';
-  if (state.turn === 'black') state.moveCount++;
-
-  if (allMoves(state.pieces, state.turn).length === 0) {
-    endGame('🤝', 'Ничья (Пат)!', 'У стороны, чья очередь ходить, не осталось доступных ходов.');
-    return;
-  }
-
-  // Ход перешёл к нам — перезапускаем часы
-  startClock();
-  updateClockUI();
-  render();
-}
-
-function sendMove(pieceId, toR, toC, capture) {
-  sendOnline({
-    type: 'move',
-    pieceId, toR, toC, capture,
-    clockB, clockW
-  });
-}
-
 /* ========== РЕНДЕР ========== */
 const gridEl = document.getElementById('boardGrid');
 const layerEl = document.getElementById('piecesLayer');
@@ -1387,15 +945,8 @@ function render() {
   }
 
   const turnEl = document.getElementById('statusTurn');
-  if (state.mode === 'online') {
-    if (state.gameOver) turnEl.textContent = 'Игра окончена';
-    else if (state.turn === onlineColor) turnEl.textContent = 'Ваш ход';
-    else turnEl.textContent = 'Ход соперника...';
-  } else {
-    turnEl.textContent = state.aiThinking ? 'Думает бот...' :
-      (state.turn === 'black' ? 'Ход чёрных' : 'Ход белых');
-  }
-
+  turnEl.textContent = state.aiThinking ? 'Думает бот...' :
+    (state.turn === 'black' ? 'Ход чёрных' : 'Ход белых');
   document.getElementById('statusMoveNum').textContent = state.moveCount;
 
   const selObj = state.pieces.find(p => p.id === state.selectedId);
@@ -1405,9 +956,6 @@ function render() {
 /* ========== ХОДЫ ========== */
 function onCellClick(r, c) {
   if (state.gameOver || state.aiThinking) return;
-
-  // В онлайн-режиме ходим только в свой ход
-  if (state.mode === 'online' && state.turn !== onlineColor) return;
 
   const move = state.validMoves.find(m => m.r === r && m.c === c);
   if (move && state.selectedId !== null) {
@@ -1426,7 +974,7 @@ function onCellClick(r, c) {
   render();
 }
 
-function performMove(pieceId, toR, toC, isCapture, fromRemote = false) {
+function performMove(pieceId, toR, toC, isCapture) {
   const actor = state.pieces.find(p => p.id === pieceId);
   if (!actor) return;
 
@@ -1449,12 +997,6 @@ function performMove(pieceId, toR, toC, isCapture, fromRemote = false) {
   document.getElementById('historyText').textContent =
     `${side}: ${NAMES[actor.type]} ${coord(fromR, fromC)} ${sign} ${coord(toR, toC)}`;
 
-  // Отправляем ход сопернику ДО проверки победы (чтобы он тоже узнал результат)
-  if (state.mode === 'online' && !fromRemote) {
-    sendMove(pieceId, toR, toC, isCapture);
-  }
-
-  // Проверка победы
   if (actor.type !== 'wall') {
     const finishRow = actor.color === 'black' ? 7 : 0;
     if (actor.r === finishRow) {
@@ -1475,12 +1017,6 @@ function performMove(pieceId, toR, toC, isCapture, fromRemote = false) {
   if (allMoves(state.pieces, state.turn).length === 0) {
     endGame('🤝', 'Ничья (Пат)!', 'У стороны, чья очередь ходить, не осталось доступных ходов.');
     return;
-  }
-
-  // В онлайне перезапускаем часы для нового игрока
-  if (state.mode === 'online') {
-    startClock();
-    updateClockUI();
   }
 
   render();
@@ -1508,14 +1044,7 @@ function triggerAi() {
 }
 
 function endGame(emoji, title, desc) {
-  if (state.gameOver) return;
   state.gameOver = true;
-
-  if (state.mode === 'online') {
-    stopClock();
-    // Не вызываем cleanupOnline здесь — его вызовет отдельный обработчик или resetGame
-  }
-
   render();
   document.getElementById('endEmoji').textContent = emoji;
   document.getElementById('endTitle').textContent = title;
@@ -1524,10 +1053,6 @@ function endGame(emoji, title, desc) {
 }
 
 function resetGame() {
-  if (onlineStatus !== 'off') {
-    cleanupOnline();
-  }
-
   state.pieces = createPieces();
   state.turn = 'black';
   state.moveCount = 0;
@@ -1541,56 +1066,22 @@ function resetGame() {
 
   document.getElementById('endModal').classList.remove('open');
   document.getElementById('historyText').textContent =
-    state.mode === 'ai_white' ? 'Бот (чёрные) делает первый ход...' :
-    state.mode === 'online'   ? 'Онлайн-режим. Нажмите «Онлайн».' :
-    'Сделайте первый ход чёрными (сверху)';
+    state.mode === 'ai_white' ? 'Бот (чёрные) делает первый ход...' : 'Сделайте первый ход чёрными (сверху)';
 
   render();
   triggerAi();
 }
 
 /* ========== UI ========== */
-document.getElementById('btnOnline').addEventListener('click', () => {
-  sfx.unlock();
-  if (onlineStatus === 'waiting') {
-    cleanupOnline();
-    document.getElementById('historyText').textContent = 'Поиск отменён.';
-    return;
-  }
-  if (onlineStatus === 'playing') return; // уже в игре
-  startOnlineSearch();
-});
-
-document.getElementById('btnSurrender').addEventListener('click', () => {
-  if (onlineStatus !== 'playing' || state.gameOver) return;
-  if (!confirm('Сдаться и завершить игру?')) return;
-  sendOnline({
-    type: 'game_over',
-    emoji: '🏳️',
-    title: 'Соперник сдался',
-    desc: 'Вы победили!'
-  });
-  endGame('🏳️', 'Вы сдались', 'Соперник победил.');
-});
-
 document.getElementById('selectMode').addEventListener('change', e => {
-  if (onlineStatus !== 'off') cleanupOnline();
   state.mode = e.target.value;
   document.getElementById('difficultyBlock').style.display = state.mode === 'pvp' ? 'none' : 'flex';
   resetGame();
 });
 document.getElementById('selectDiff').addEventListener('change', e => { state.difficulty = e.target.value; });
 
-document.getElementById('btnNewGame').addEventListener('click', () => {
-  sfx.unlock();
-  if (onlineStatus !== 'off') cleanupOnline();
-  resetGame();
-});
-document.getElementById('btnModalNew').addEventListener('click', () => {
-  sfx.unlock();
-  if (onlineStatus !== 'off') cleanupOnline();
-  resetGame();
-});
+document.getElementById('btnNewGame').addEventListener('click', () => { sfx.unlock(); resetGame(); });
+document.getElementById('btnModalNew').addEventListener('click', () => { sfx.unlock(); resetGame(); });
 
 document.getElementById('btnToggleSound').addEventListener('click', e => {
   sfx.on = !sfx.on;
