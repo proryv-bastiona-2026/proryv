@@ -40,7 +40,6 @@
     width: 100%; height: 100%;
   }
 
-  /* ПОЛЯ: один ярко-серый цвет, чёрные границы */
   .cell {
     position: relative;
     display: flex;
@@ -50,7 +49,6 @@
     background: #9aa2b1;
     border: 1px solid #000;
   }
-
   .cell.selected { background: rgba(59,130,246,.42) !important; box-shadow: inset 0 0 0 2.5px #3b82f6; }
   .cell.last-move::after { content: ""; position: absolute; inset: 0; background: rgba(245,158,11,.22); pointer-events: none; }
 
@@ -278,9 +276,42 @@
 </div>
 
 <script>
-/* ========== ЗВУК ========== */
+'use strict';
+
+/* ============================================================
+   КОНФИГУРАЦИЯ
+   ============================================================ */
+const CFG = {
+  files: ['a','b','c','d','e','f','g','h'],
+  names: { wall: 'Укрепление', knight: 'Конница', archer: 'Лучник' },
+  pieceValues: { knight: 420, archer: 500, wall: 20 },
+  // Бонус за продвижение: индекс = сколько клеток осталось до финиша (0..6)
+  advanceBonus: [0, 5, 20, 50, 100, 180, 400],
+  // Взятий/угроз взятия для quiescence-поиска
+  quiesceMaxDepth: 4,
+  // Пороговые оценки
+  WIN_SCORE: 100000,
+  ALMOST_WIN: 90000,
+  MAJOR_LOST: 4000,
+  // TT
+  TT_MAX_SIZE: 150000,
+  TT_EXACT: 0, TT_LOWER: 1, TT_UPPER: 2,
+  // Сложности
+  difficulties: {
+    novice:   { type: 'random' },
+    beginner: { type: 'depth', depth: 1, random: 0.20 },
+    amateur:  { type: 'depth', depth: 2, random: 0.05 },
+    pro:      { type: 'iterative', maxDepth: 6, timeMs: 400 },
+    kms:      { type: 'iterative', maxDepth: 8, timeMs: 800 }
+  }
+};
+
+/* ============================================================
+   ЗВУК (Web Audio, без внешних файлов)
+   ============================================================ */
 class WoodSound {
   constructor() { this.ctx = null; this.on = true; }
+
   unlock() {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -288,6 +319,7 @@ class WoodSound {
     }
     if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
   }
+
   _tone(freq, endFreq, dur, type = 'triangle', gain = 0.9) {
     const t = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
@@ -297,30 +329,36 @@ class WoodSound {
     osc.frequency.exponentialRampToValueAtTime(endFreq, t + dur);
     g.gain.setValueAtTime(gain, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    osc.connect(g); g.connect(this.ctx.destination);
+    osc.connect(g).connect(this.ctx.destination);
     osc.start(t); osc.stop(t + dur);
   }
+
   _noise(dur, freq, q, gain = 0.95, delay = 0) {
     const t = this.ctx.currentTime + delay;
     const len = Math.floor(this.ctx.sampleRate * dur);
     const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
     const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.28));
+    for (let i = 0; i < len; i++)
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.28));
+
     const src = this.ctx.createBufferSource(); src.buffer = buf;
-    const filter = this.ctx.createBiquadFilter(); filter.type = 'bandpass';
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
     filter.frequency.value = freq; filter.Q.value = q;
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(gain, t);
     g.gain.exponentialRampToValueAtTime(0.01, t + dur);
-    src.connect(filter); filter.connect(g); g.connect(this.ctx.destination);
+    src.connect(filter).connect(g).connect(this.ctx.destination);
     src.start(t);
   }
+
   move() {
     if (!this.on) return;
     this.unlock(); if (!this.ctx) return;
     this._tone(215, 72, 0.085, 'triangle', 0.9);
     this._noise(0.035, 1080, 2.1, 0.95);
   }
+
   capture() {
     if (!this.on) return;
     this.unlock(); if (!this.ctx) return;
@@ -332,7 +370,9 @@ class WoodSound {
 }
 const sfx = new WoodSound();
 
-/* ========== ФИГУРЫ (SVG) ========== */
+/* ============================================================
+   ФИГУРЫ (SVG)
+   ============================================================ */
 function pieceSvg(type, color, flipped = false) {
   const black = color === 'black';
   const fill = black ? '#23262f' : '#f8fafc';
@@ -366,10 +406,9 @@ function pieceSvg(type, color, flipped = false) {
   </svg>`;
 }
 
-/* ========== СОСТОЯНИЕ ========== */
-const FILES = ['a','b','c','d','e','f','g','h'];
-const NAMES = { wall: 'Укрепление', knight: 'Конница', archer: 'Лучник' };
-
+/* ============================================================
+   СОСТОЯНИЕ
+   ============================================================ */
 const state = {
   mode: 'ai_black',
   difficulty: 'kms',
@@ -394,9 +433,8 @@ function createPieces() {
   };
   for (const color of ['black','white']) {
     const row = color === 'black' ? 0 : 7;
-    for (const [c, type] of back[color]) {
+    for (const [c, type] of back[color])
       list.push({ id: nextId++, color, type, r: row, c });
-    }
   }
   for (let c = 0; c < 8; c++) {
     list.push({ id: nextId++, color: 'black', type: 'wall', r: 1, c });
@@ -406,25 +444,37 @@ function createPieces() {
 }
 
 const at = (pieces, r, c) => pieces.find(p => p.r === r && p.c === c) || null;
-const inB = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
+const inBounds = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
 
-function getMoves(pieces, piece) {
+/* ============================================================
+   ГЕНЕРАЦИЯ ХОДОВ
+   ============================================================ */
+function boardFromPieces(pieces) {
+  const board = new Array(64).fill(null);
+  for (const p of pieces) board[p.r * 8 + p.c] = p;
+  return board;
+}
+
+// Ходы одной фигуры. Возвращает [{ r, c, capture }]
+function pieceMoves(board, piece) {
   const moves = [];
   const fwd = piece.color === 'black' ? 1 : -1;
 
   if (piece.type === 'wall') {
-    let fwdCount = 0;
+    let hasForward = false;
     for (const dc of [-1, 1]) {
       const nr = piece.r + fwd, nc = piece.c + dc;
-      if (inB(nr, nc) && !at(pieces, nr, nc)) {
+      if (!inBounds(nr, nc)) continue;
+      if (!board[nr * 8 + nc]) {
         moves.push({ r: nr, c: nc, capture: false });
-        fwdCount++;
+        hasForward = true;
       }
     }
-    if (!fwdCount) {
-      const br = piece.r - fwd;
-      if (inB(br, piece.c) && !at(pieces, br, piece.c))
-        moves.push({ r: br, c: piece.c, capture: false, retreat: true });
+    // Отступление, если оба пути вперёд закрыты
+    if (!hasForward) {
+      const nr = piece.r - fwd;
+      if (inBounds(nr, piece.c) && !board[nr * 8 + piece.c])
+        moves.push({ r: nr, c: piece.c, capture: false });
     }
     return moves;
   }
@@ -437,8 +487,8 @@ function getMoves(pieces, piece) {
   for (const [dr, dc] of dirs) {
     for (let s = 1; s <= maxDist; s++) {
       const nr = piece.r + dr * s, nc = piece.c + dc * s;
-      if (!inB(nr, nc)) break;
-      const occ = at(pieces, nr, nc);
+      if (!inBounds(nr, nc)) break;
+      const occ = board[nr * 8 + nc];
       if (!occ) { moves.push({ r: nr, c: nc, capture: false }); continue; }
       if (occ.color !== piece.color && occ.type !== 'wall')
         moves.push({ r: nr, c: nc, capture: true });
@@ -448,64 +498,32 @@ function getMoves(pieces, piece) {
   return moves;
 }
 
-/* Быстрая генерация всех ходов через массив доски */
+// Все ходы стороны. Возвращает [{ pieceId, fromR, fromC, toR, toC, capture }]
 function allMoves(pieces, color) {
-  const board = new Array(64).fill(null);
-  for (const p of pieces) board[p.r * 8 + p.c] = p;
-
-  const res = [];
+  const board = boardFromPieces(pieces);
+  const result = [];
   for (const p of pieces) {
     if (p.color !== color) continue;
-
-    if (p.type === 'wall') {
-      const fwd = p.color === 'black' ? 1 : -1;
-      let hasFwd = false;
-      for (const dc of [-1, 1]) {
-        const nr = p.r + fwd, nc = p.c + dc;
-        if (nr < 0 || nr > 7 || nc < 0 || nc > 7) continue;
-        if (!board[nr * 8 + nc]) {
-          res.push({ pieceId: p.id, fromR: p.r, fromC: p.c, toR: nr, toC: nc, capture: false });
-          hasFwd = true;
-        }
-      }
-      if (!hasFwd) {
-        const nr = p.r - fwd;
-        if (nr >= 0 && nr <= 7 && !board[nr * 8 + p.c]) {
-          res.push({ pieceId: p.id, fromR: p.r, fromC: p.c, toR: nr, toC: p.c, capture: false });
-        }
-      }
-      continue;
-    }
-
-    const dirs = p.type === 'knight'
-      ? [[-1,0],[1,0],[0,-1],[0,1]]
-      : [[-1,-1],[-1,1],[1,-1],[1,1]];
-    const maxDist = p.type === 'knight' ? 2 : 3;
-
-    for (const [dr, dc] of dirs) {
-      for (let s = 1; s <= maxDist; s++) {
-        const nr = p.r + dr * s, nc = p.c + dc * s;
-        if (nr < 0 || nr > 7 || nc < 0 || nc > 7) break;
-        const occ = board[nr * 8 + nc];
-        if (!occ) {
-          res.push({ pieceId: p.id, fromR: p.r, fromC: p.c, toR: nr, toC: nc, capture: false });
-          continue;
-        }
-        if (occ.color !== p.color && occ.type !== 'wall') {
-          res.push({ pieceId: p.id, fromR: p.r, fromC: p.c, toR: nr, toC: nc, capture: true });
-        }
-        break;
-      }
+    for (const m of pieceMoves(board, p)) {
+      result.push({
+        pieceId: p.id, fromR: p.r, fromC: p.c,
+        toR: m.r, toC: m.c, capture: m.capture
+      });
     }
   }
-  return res;
+  return result;
+}
+
+// Ходы конкретной фигуры (для UI). Возвращает [{ r, c, capture }]
+function getMoves(pieces, piece) {
+  return pieceMoves(boardFromPieces(pieces), piece);
 }
 
 function applyMove(pieces, m) {
   const next = [];
   for (const p of pieces) {
     if (p.id === m.pieceId) next.push({ ...p, r: m.toR, c: m.toC });
-    else if (m.capture && p.r === m.toR && p.c === m.toC) { /* captured */ }
+    else if (m.capture && p.r === m.toR && p.c === m.toC) { /* съедена */ }
     else next.push(p);
   }
   return next;
@@ -513,9 +531,12 @@ function applyMove(pieces, m) {
 
 const majorOnFinish = (pieces, color) =>
   pieces.some(p => p.color === color && p.type !== 'wall' && p.r === (color === 'black' ? 7 : 0));
+
 const anyMajor = pieces => pieces.some(p => p.type !== 'wall');
 
-/* ========== ZOBRIST + TT + KILLERS ========== */
+/* ============================================================
+   ZOBRIST + TT + KILLERS
+   ============================================================ */
 const ZOBRIST = {};
 for (const t of ['knight','archer','wall']) {
   ZOBRIST[t] = {};
@@ -523,9 +544,8 @@ for (const t of ['knight','archer','wall']) {
     ZOBRIST[t][c] = [];
     for (let r = 0; r < 8; r++) {
       ZOBRIST[t][c][r] = new Int32Array(8);
-      for (let cc = 0; cc < 8; cc++) {
+      for (let cc = 0; cc < 8; cc++)
         ZOBRIST[t][c][r][cc] = (Math.random() * 0x7FFFFFFF) | 0;
-      }
     }
   }
 }
@@ -540,77 +560,76 @@ function hashPieces(pieces, turn) {
 
 function applyMoveWithHash(pieces, m, hash) {
   const actor = pieces.find(p => p.id === m.pieceId);
-  let newHash = hash ^ ZOBRIST[actor.type][actor.color][actor.r][actor.c];
-  newHash ^= ZOBRIST[actor.type][actor.color][m.toR][m.toC];
+  let newHash = hash
+    ^ ZOBRIST[actor.type][actor.color][actor.r][actor.c]
+    ^ ZOBRIST[actor.type][actor.color][m.toR][m.toC];
 
   const next = [];
   for (const p of pieces) {
     if (p.id === m.pieceId) next.push({ ...p, r: m.toR, c: m.toC });
     else if (m.capture && p.r === m.toR && p.c === m.toC) {
       newHash ^= ZOBRIST[p.type][p.color][p.r][p.c];
+    } else {
+      next.push(p);
     }
-    else next.push(p);
   }
   return { pieces: next, hash: newHash ^ TURN_BIT };
 }
 
 const TT = new Map();
-const TT_MAX = 150000;
-const TT_EXACT = 0, TT_LOWER = 1, TT_UPPER = 2;
-
 function ttStore(hash, depth, score, flag, move) {
-  if (TT.size >= TT_MAX) TT.clear();
+  if (TT.size >= CFG.TT_MAX_SIZE) TT.clear();
   TT.set(hash, { depth, score, flag, move });
 }
-function ttProbe(hash) { return TT.get(hash); }
+const ttProbe = hash => TT.get(hash);
 
 let killers = [];
 function storeKiller(ply, move) {
   if (!killers[ply]) killers[ply] = [];
-  if (killers[ply].some(k => k.pieceId === move.pieceId && k.toR === move.toR && k.toC === move.toC)) return;
+  if (killers[ply].some(k => k.pieceId === move.pieceId && k.toR === move.toR && k.toC === move.toC))
+    return;
   killers[ply].unshift(move);
   if (killers[ply].length > 2) killers[ply].pop();
 }
 
-/* ========== ОЦЕНКА ========== */
-const PIECE_VALUES = { knight: 420, archer: 500, wall: 20 };
-const ADVANCE_BONUS = [0, 5, 20, 50, 100, 180, 400];
-
+/* ============================================================
+   ОЦЕНКА ПОЗИЦИИ
+   ============================================================ */
 function evaluate(pieces, aiColor) {
-  let aiMajors = 0, oppMajors = 0;
   let score = 0;
+  let aiMajors = 0, oppMajors = 0;
 
   for (const p of pieces) {
-    const isAI = p.color === aiColor;
-    const sign = isAI ? 1 : -1;
-    const base = PIECE_VALUES[p.type];
+    const sign = p.color === aiColor ? 1 : -1;
+    const base = CFG.pieceValues[p.type];
     let bonus = 0;
 
     if (p.type !== 'wall') {
       const adv = p.color === 'black' ? p.r : 7 - p.r;
-      bonus = ADVANCE_BONUS[Math.min(adv, 6)];
-      if (isAI) aiMajors++; else oppMajors++;
+      bonus = CFG.advanceBonus[Math.min(adv, 6)];
+      if (p.color === aiColor) aiMajors++; else oppMajors++;
     }
-
     score += sign * (base + bonus);
   }
 
   if (aiMajors === 0 && oppMajors === 0) return 0;
-  if (aiMajors === 0) score -= 4000;
-  else if (oppMajors === 0) score += 4000;
+  if (aiMajors === 0) score -= CFG.MAJOR_LOST;
+  else if (oppMajors === 0) score += CFG.MAJOR_LOST;
 
   return score;
 }
 
 function terminalScore(pieces, aiColor) {
   const opp = aiColor === 'black' ? 'white' : 'black';
-  if (majorOnFinish(pieces, aiColor)) return 100000;
-  if (majorOnFinish(pieces, opp)) return -100000;
+  if (majorOnFinish(pieces, aiColor)) return CFG.WIN_SCORE;
+  if (majorOnFinish(pieces, opp)) return -CFG.WIN_SCORE;
   if (!anyMajor(pieces)) return 0;
   return null;
 }
 
-/* ========== СОРТИРОВКА ХОДОВ ========== */
+/* ============================================================
+   СОРТИРОВКА ХОДОВ
+   ============================================================ */
 function orderMoves(pieces, moves, ttMove, ply) {
   const byId = {};
   for (const p of pieces) byId[p.id] = p;
@@ -640,9 +659,11 @@ function orderMoves(pieces, moves, ttMove, ply) {
   return wins.concat(captures, killer, forward, others);
 }
 
-/* ========== ПОИСК ========== */
+/* ============================================================
+   ПОИСК
+   ============================================================ */
 let searchStart = 0;
-let searchLimit = 0;
+let searchLimit = Infinity;
 let nodeCount = 0;
 
 function quiesce(pieces, alpha, beta, maxing, aiColor, depth) {
@@ -657,30 +678,29 @@ function quiesce(pieces, alpha, beta, maxing, aiColor, depth) {
     if (stand <= alpha) return alpha;
     if (stand < beta) beta = stand;
   }
-
-  if (depth >= 4) return stand;
+  if (depth >= CFG.quiesceMaxDepth) return stand;
 
   const opp = aiColor === 'black' ? 'white' : 'black';
   const side = maxing ? aiColor : opp;
-  const moves = allMoves(pieces, side).filter(m => m.capture);
-  if (!moves.length) return stand;
+  const captures = allMoves(pieces, side).filter(m => m.capture);
+  if (!captures.length) return stand;
 
-  // Сортируем: сначала взятия самых ценных фигур
-  moves.sort((a, b) => {
+  // Сначала взятия самых ценных фигур
+  captures.sort((a, b) => {
     const pa = pieces.find(p => p.r === a.toR && p.c === a.toC);
     const pb = pieces.find(p => p.r === b.toR && p.c === b.toC);
-    return (pb ? PIECE_VALUES[pb.type] : 0) - (pa ? PIECE_VALUES[pa.type] : 0);
+    return (pb ? CFG.pieceValues[pb.type] : 0) - (pa ? CFG.pieceValues[pa.type] : 0);
   });
 
   if (maxing) {
-    for (const m of moves) {
+    for (const m of captures) {
       const v = quiesce(applyMove(pieces, m), alpha, beta, false, aiColor, depth + 1);
       if (v > alpha) alpha = v;
       if (alpha >= beta) break;
     }
     return alpha;
   } else {
-    for (const m of moves) {
+    for (const m of captures) {
       const v = quiesce(applyMove(pieces, m), alpha, beta, true, aiColor, depth + 1);
       if (v < beta) beta = v;
       if (beta <= alpha) break;
@@ -700,9 +720,9 @@ function search(pieces, depth, alpha, beta, maxing, aiColor, hash, ply) {
 
   const tt = ttProbe(hash);
   if (tt && tt.depth >= depth) {
-    if (tt.flag === TT_EXACT) return tt.score;
-    if (tt.flag === TT_LOWER && tt.score >= beta) return tt.score;
-    if (tt.flag === TT_UPPER && tt.score <= alpha) return tt.score;
+    if (tt.flag === CFG.TT_EXACT) return tt.score;
+    if (tt.flag === CFG.TT_LOWER && tt.score >= beta) return tt.score;
+    if (tt.flag === CFG.TT_UPPER && tt.score <= alpha) return tt.score;
   }
 
   const opp = aiColor === 'black' ? 'white' : 'black';
@@ -731,40 +751,17 @@ function search(pieces, depth, alpha, beta, maxing, aiColor, hash, ply) {
     }
   }
 
-  let flag = TT_EXACT;
-  if (best <= alphaOrig) flag = TT_UPPER;
-  else if (best >= beta) flag = TT_LOWER;
+  let flag = CFG.TT_EXACT;
+  if (best <= alphaOrig) flag = CFG.TT_UPPER;
+  else if (best >= beta) flag = CFG.TT_LOWER;
 
   ttStore(hash, depth, best, flag, bestMove);
   return best;
 }
 
-function searchRootInner(aiColor, depth) {
-  const pieces = state.pieces;
-  const hash = hashPieces(pieces, state.turn);
-  const moves = allMoves(pieces, aiColor);
-  if (!moves.length) return { move: null, score: 0 };
-
-  const tt = ttProbe(hash);
-  const ordered = orderMoves(pieces, moves, tt ? tt.move : null, 0);
-
-  let best = null;
-  let bestScore = -Infinity;
-  let alpha = -Infinity;
-
-  for (const m of ordered) {
-    const { pieces: next, hash: newHash } = applyMoveWithHash(pieces, m, hash);
-    const v = search(next, depth - 1, alpha, Infinity, false, aiColor, newHash, 1);
-
-    if (v > bestScore) { bestScore = v; best = m; }
-    alpha = Math.max(alpha, v);
-  }
-
-  ttStore(hash, depth, bestScore, TT_EXACT, best);
-  return { move: best, score: bestScore };
-}
-
-/* ========== ВЫБОР ХОДА ПО УРОВНЯМ ========== */
+/* ============================================================
+   ВЫБОР ХОДА ПО УРОВНЯМ
+   ============================================================ */
 function chooseNoviceMove(aiColor) {
   const moves = allMoves(state.pieces, aiColor);
   if (!moves.length) return null;
@@ -796,11 +793,13 @@ function chooseDepthMove(aiColor, depth, random) {
   const moves = allMoves(state.pieces, aiColor);
   if (!moves.length) return null;
 
-  if (random > 0 && Math.random() < random) {
+  if (random > 0 && Math.random() < random)
     return moves[Math.floor(Math.random() * moves.length)];
-  }
 
   killers = [];
+  searchStart = Date.now();
+  searchLimit = Infinity;
+
   const pieces = state.pieces;
   const hash = hashPieces(pieces, state.turn);
   const ordered = orderMoves(pieces, moves, null, 0);
@@ -813,8 +812,9 @@ function chooseDepthMove(aiColor, depth, random) {
     const { pieces: next, hash: newHash } = applyMoveWithHash(pieces, m, hash);
     if (majorOnFinish(next, aiColor)) return m;
 
-    const v = depth === 1 ? evaluate(next, aiColor)
-                          : search(next, depth - 1, alpha, Infinity, false, aiColor, newHash, 1);
+    const v = depth === 1
+      ? evaluate(next, aiColor)
+      : search(next, depth - 1, alpha, Infinity, false, aiColor, newHash, 1);
 
     if (v > bestScore) { bestScore = v; best = m; }
     alpha = Math.max(alpha, v);
@@ -836,9 +836,25 @@ function chooseIterativeMove(aiColor, maxDepth, timeMs) {
 
   for (let depth = 1; depth <= maxDepth; depth++) {
     try {
-      const result = searchRootInner(aiColor, depth);
-      if (result.move) { best = result.move; bestScore = result.score; }
-      if (bestScore >= 90000) break;
+      const pieces = state.pieces;
+      const hash = hashPieces(pieces, state.turn);
+      const tt = ttProbe(hash);
+      const ordered = orderMoves(pieces, moves, tt ? tt.move : null, 0);
+
+      let iterBest = null;
+      let iterScore = -Infinity;
+      let alpha = -Infinity;
+
+      for (const m of ordered) {
+        const { pieces: next, hash: newHash } = applyMoveWithHash(pieces, m, hash);
+        const v = search(next, depth - 1, alpha, Infinity, false, aiColor, newHash, 1);
+        if (v > iterScore) { iterScore = v; iterBest = m; }
+        alpha = Math.max(alpha, v);
+      }
+
+      if (iterBest) { best = iterBest; bestScore = iterScore; }
+      ttStore(hash, depth, iterScore, CFG.TT_EXACT, iterBest);
+      if (bestScore >= CFG.ALMOST_WIN) break;
     } catch (e) {
       if (e === 'TIME') break;
       throw e;
@@ -849,23 +865,17 @@ function chooseIterativeMove(aiColor, maxDepth, timeMs) {
   return best;
 }
 
-const DIFFICULTY = {
-  novice:   { type: 'random' },
-  beginner: { type: 'depth', depth: 1, random: 0.20 },
-  amateur:  { type: 'depth', depth: 2, random: 0.05 },
-  pro:      { type: 'iterative', maxDepth: 6, timeMs: 400 },
-  kms:      { type: 'iterative', maxDepth: 8, timeMs: 800 }
-};
-
 function chooseAiMove(aiColor) {
-  const cfg = DIFFICULTY[state.difficulty] || DIFFICULTY.kms;
+  const cfg = CFG.difficulties[state.difficulty] || CFG.difficulties.kms;
   if (cfg.type === 'random') return chooseNoviceMove(aiColor);
   if (cfg.type === 'depth') return chooseDepthMove(aiColor, cfg.depth, cfg.random);
   if (cfg.type === 'iterative') return chooseIterativeMove(aiColor, cfg.maxDepth, cfg.timeMs);
   return null;
 }
 
-/* ========== РЕНДЕР ========== */
+/* ============================================================
+   РЕНДЕР
+   ============================================================ */
 const gridEl = document.getElementById('boardGrid');
 const layerEl = document.getElementById('piecesLayer');
 const ranksEl = document.getElementById('ranksCol');
@@ -890,15 +900,17 @@ function initGrid() {
   filesEl.innerHTML = '';
   for (let c = 0; c < 8; c++) {
     const d = document.createElement('div');
-    d.textContent = FILES[c];
+    d.textContent = CFG.files[c];
     filesEl.appendChild(d);
   }
 }
 
-const coord = (r, c) => `${FILES[c]}${8 - r}`;
+const coord = (r, c) => `${CFG.files[c]}${8 - r}`;
 
 function render() {
   const cells = gridEl.children;
+
+  // 1. Подсветка клеток
   for (let r = 0; r < 8; r++) {
     for (let c = 0; c < 8; c++) {
       const cell = cells[r * 8 + c];
@@ -922,6 +934,7 @@ function render() {
     }
   }
 
+  // 2. Фигуры
   const domMap = new Map();
   Array.from(layerEl.children).forEach(el => domMap.set(Number(el.dataset.id), el));
   const alive = new Set(state.pieces.map(p => p.id));
@@ -944,16 +957,21 @@ function render() {
     slot.style.transform = `translate(${p.c * 100}%, ${p.r * 100}%)`;
   }
 
+  // 3. Статус
   const turnEl = document.getElementById('statusTurn');
-  turnEl.textContent = state.aiThinking ? 'Думает бот...' :
-    (state.turn === 'black' ? 'Ход чёрных' : 'Ход белых');
+  turnEl.textContent = state.aiThinking
+    ? 'Думает бот...'
+    : (state.turn === 'black' ? 'Ход чёрных' : 'Ход белых');
   document.getElementById('statusMoveNum').textContent = state.moveCount;
 
   const selObj = state.pieces.find(p => p.id === state.selectedId);
-  document.getElementById('statusSelected').textContent = selObj ? NAMES[selObj.type] : 'Не выбрана';
+  document.getElementById('statusSelected').textContent =
+    selObj ? CFG.names[selObj.type] : 'Не выбрана';
 }
 
-/* ========== ХОДЫ ========== */
+/* ============================================================
+   ИГРОВОЙ ЦИКЛ
+   ============================================================ */
 function onCellClick(r, c) {
   if (state.gameOver || state.aiThinking) return;
 
@@ -995,17 +1013,19 @@ function performMove(pieceId, toR, toC, isCapture) {
   state.validMoves = [];
 
   document.getElementById('historyText').textContent =
-    `${side}: ${NAMES[actor.type]} ${coord(fromR, fromC)} ${sign} ${coord(toR, toC)}`;
+    `${side}: ${CFG.names[actor.type]} ${coord(fromR, fromC)} ${sign} ${coord(toR, toC)}`;
 
+  // Проверка победы
   if (actor.type !== 'wall') {
     const finishRow = actor.color === 'black' ? 7 : 0;
     if (actor.r === finishRow) {
       const winnerGen = actor.color === 'black' ? 'чёрных' : 'белых';
-      endGame('🏆', `Победа ${winnerGen}!`, `${NAMES[actor.type]} дошёл до финишной линии.`);
+      endGame('🏆', `Победа ${winnerGen}!`, `${CFG.names[actor.type]} дошёл до финишной линии.`);
       return;
     }
   }
 
+  // Проверка ничьи — не осталось «важных» фигур
   if (!anyMajor(state.pieces)) {
     endGame('🤝', 'Ничья!', 'На доске не осталось ни одной Конницы и ни одного Лучника.');
     return;
@@ -1014,8 +1034,10 @@ function performMove(pieceId, toR, toC, isCapture) {
   state.turn = state.turn === 'black' ? 'white' : 'black';
   if (state.turn === 'black') state.moveCount++;
 
+  // Проверка пата
   if (allMoves(state.pieces, state.turn).length === 0) {
-    endGame('🤝', 'Ничья (Пат)!', 'У стороны, чья очередь ходить, не осталось доступных ходов.');
+    endGame('🤝', 'Ничья (Пат)!',
+      'У стороны, чья очередь ходить, не осталось доступных ходов.');
     return;
   }
 
@@ -1025,8 +1047,10 @@ function performMove(pieceId, toR, toC, isCapture) {
 
 function triggerAi() {
   if (state.gameOver) return;
+
   const aiColor = state.mode === 'ai_black' ? 'white'
-                : state.mode === 'ai_white' ? 'black' : null;
+                : state.mode === 'ai_white' ? 'black'
+                : null;
   if (!aiColor || state.turn !== aiColor) return;
 
   state.aiThinking = true;
@@ -1049,7 +1073,7 @@ function endGame(emoji, title, desc) {
   document.getElementById('endEmoji').textContent = emoji;
   document.getElementById('endTitle').textContent = title;
   document.getElementById('endDesc').textContent = desc;
-  setTimeout(() => document.getElementById('endModal').classList.add('open'), 320);
+  setTimeout(() => openModal('endModal'), 320);
 }
 
 function resetGame() {
@@ -1064,44 +1088,57 @@ function resetGame() {
   TT.clear();
   killers = [];
 
-  document.getElementById('endModal').classList.remove('open');
+  closeModal('endModal');
   document.getElementById('historyText').textContent =
-    state.mode === 'ai_white' ? 'Бот (чёрные) делает первый ход...' : 'Сделайте первый ход чёрными (сверху)';
+    state.mode === 'ai_white'
+      ? 'Бот (чёрные) делает первый ход...'
+      : 'Сделайте первый ход чёрными (сверху)';
 
   render();
   triggerAi();
 }
 
-/* ========== UI ========== */
-document.getElementById('selectMode').addEventListener('change', e => {
-  state.mode = e.target.value;
-  document.getElementById('difficultyBlock').style.display = state.mode === 'pvp' ? 'none' : 'flex';
-  resetGame();
-});
-document.getElementById('selectDiff').addEventListener('change', e => { state.difficulty = e.target.value; });
+/* ============================================================
+   UI: МОДАЛКИ, КНОПКИ, СЕЛЕКТЫ
+   ============================================================ */
+const openModal = id => document.getElementById(id).classList.add('open');
+const closeModal = id => document.getElementById(id).classList.remove('open');
 
-document.getElementById('btnNewGame').addEventListener('click', () => { sfx.unlock(); resetGame(); });
-document.getElementById('btnModalNew').addEventListener('click', () => { sfx.unlock(); resetGame(); });
+function bindUi() {
+  document.getElementById('selectMode').addEventListener('change', e => {
+    state.mode = e.target.value;
+    document.getElementById('difficultyBlock').style.display =
+      state.mode === 'pvp' ? 'none' : 'flex';
+    resetGame();
+  });
 
-document.getElementById('btnToggleSound').addEventListener('click', e => {
-  sfx.on = !sfx.on;
-  e.currentTarget.textContent = sfx.on ? '🔊 Звук' : '🔇 Без звука';
-  if (sfx.on) sfx.move();
-});
+  document.getElementById('selectDiff').addEventListener('change', e => {
+    state.difficulty = e.target.value;
+  });
 
-document.getElementById('btnOpenRules').addEventListener('click', () =>
-  document.getElementById('rulesModal').classList.add('open'));
-document.getElementById('btnCloseRules').addEventListener('click', () =>
-  document.getElementById('rulesModal').classList.remove('open'));
-document.getElementById('btnOkRules').addEventListener('click', () =>
-  document.getElementById('rulesModal').classList.remove('open'));
+  document.getElementById('btnNewGame').addEventListener('click', () => { sfx.unlock(); resetGame(); });
+  document.getElementById('btnModalNew').addEventListener('click', () => { sfx.unlock(); resetGame(); });
 
-/* ========== СТАРТ ========== */
-document.getElementById('thumbWall').innerHTML = pieceSvg('wall', 'black');
+  document.getElementById('btnToggleSound').addEventListener('click', e => {
+    sfx.on = !sfx.on;
+    e.currentTarget.textContent = sfx.on ? '🔊 Звук' : '🔇 Без звука';
+    if (sfx.on) sfx.move();
+  });
+
+  document.getElementById('btnOpenRules').addEventListener('click', () => openModal('rulesModal'));
+  document.getElementById('btnCloseRules').addEventListener('click', () => closeModal('rulesModal'));
+  document.getElementById('btnOkRules').addEventListener('click', () => closeModal('rulesModal'));
+}
+
+/* ============================================================
+   СТАРТ
+   ============================================================ */
+document.getElementById('thumbWall').innerHTML   = pieceSvg('wall', 'black');
 document.getElementById('thumbKnight').innerHTML = pieceSvg('knight', 'white');
 document.getElementById('thumbArcher').innerHTML = pieceSvg('archer', 'black');
 
 initGrid();
+bindUi();
 resetGame();
 </script>
 </body>
