@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Прорыв</title>
+<script data-goatcounter="https://proryvbastiona2026.goatcounter.com/count"
+ async src="//gc.zgo.at/count.js"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
 
@@ -285,18 +287,13 @@ const CFG = {
   files: ['a','b','c','d','e','f','g','h'],
   names: { wall: 'Укрепление', knight: 'Конница', archer: 'Лучник' },
   pieceValues: { knight: 420, archer: 500, wall: 20 },
-  // Бонус за продвижение: индекс = сколько клеток осталось до финиша (0..6)
   advanceBonus: [0, 5, 20, 50, 100, 180, 400],
-  // Взятий/угроз взятия для quiescence-поиска
   quiesceMaxDepth: 4,
-  // Пороговые оценки
   WIN_SCORE: 100000,
   ALMOST_WIN: 90000,
   MAJOR_LOST: 4000,
-  // TT
   TT_MAX_SIZE: 150000,
   TT_EXACT: 0, TT_LOWER: 1, TT_UPPER: 2,
-  // Сложности
   difficulties: {
     novice:   { type: 'random' },
     beginner: { type: 'depth', depth: 1, random: 0.20 },
@@ -307,7 +304,7 @@ const CFG = {
 };
 
 /* ============================================================
-   ЗВУК (Web Audio, без внешних файлов)
+   ЗВУК
    ============================================================ */
 class WoodSound {
   constructor() { this.ctx = null; this.on = true; }
@@ -455,7 +452,6 @@ function boardFromPieces(pieces) {
   return board;
 }
 
-// Ходы одной фигуры. Возвращает [{ r, c, capture }]
 function pieceMoves(board, piece) {
   const moves = [];
   const fwd = piece.color === 'black' ? 1 : -1;
@@ -470,7 +466,6 @@ function pieceMoves(board, piece) {
         hasForward = true;
       }
     }
-    // Отступление, если оба пути вперёд закрыты
     if (!hasForward) {
       const nr = piece.r - fwd;
       if (inBounds(nr, piece.c) && !board[nr * 8 + piece.c])
@@ -498,7 +493,6 @@ function pieceMoves(board, piece) {
   return moves;
 }
 
-// Все ходы стороны. Возвращает [{ pieceId, fromR, fromC, toR, toC, capture }]
 function allMoves(pieces, color) {
   const board = boardFromPieces(pieces);
   const result = [];
@@ -514,7 +508,6 @@ function allMoves(pieces, color) {
   return result;
 }
 
-// Ходы конкретной фигуры (для UI). Возвращает [{ r, c, capture }]
 function getMoves(pieces, piece) {
   return pieceMoves(boardFromPieces(pieces), piece);
 }
@@ -685,7 +678,6 @@ function quiesce(pieces, alpha, beta, maxing, aiColor, depth) {
   const captures = allMoves(pieces, side).filter(m => m.capture);
   if (!captures.length) return stand;
 
-  // Сначала взятия самых ценных фигур
   captures.sort((a, b) => {
     const pa = pieces.find(p => p.r === a.toR && p.c === a.toC);
     const pb = pieces.find(p => p.r === b.toR && p.c === b.toC);
@@ -881,26 +873,39 @@ const layerEl = document.getElementById('piecesLayer');
 const ranksEl = document.getElementById('ranksCol');
 const filesEl = document.getElementById('filesRow');
 
+// Перевёрнутая доска: игрок играет чёрными (режим ai_black)
+function isBoardFlipped() {
+  return state.mode === 'ai_black';
+}
+
 function initGrid() {
   gridEl.innerHTML = '';
   for (let r = 0; r < 8; r++) {
     for (let c = 0; c < 8; c++) {
       const cell = document.createElement('div');
       cell.className = 'cell';
+      // ВНИМАНИЕ: слушатель получает ВИЗУАЛЬНЫЕ координаты клетки
       cell.addEventListener('click', () => onCellClick(r, c));
       gridEl.appendChild(cell);
     }
   }
+}
+
+// Подписи файлов/рангов — зависят от ориентации
+function updateLabels() {
+  const boardFlipped = isBoardFlipped();
+
   ranksEl.innerHTML = '';
-  for (let r = 0; r < 8; r++) {
+  for (let i = 0; i < 8; i++) {
     const d = document.createElement('div');
-    d.textContent = 8 - r;
+    d.textContent = boardFlipped ? i + 1 : 8 - i;
     ranksEl.appendChild(d);
   }
+
   filesEl.innerHTML = '';
-  for (let c = 0; c < 8; c++) {
+  for (let i = 0; i < 8; i++) {
     const d = document.createElement('div');
-    d.textContent = CFG.files[c];
+    d.textContent = CFG.files[boardFlipped ? 7 - i : i];
     filesEl.appendChild(d);
   }
 }
@@ -909,11 +914,15 @@ const coord = (r, c) => `${CFG.files[c]}${8 - r}`;
 
 function render() {
   const cells = gridEl.children;
+  const boardFlipped = isBoardFlipped();
 
-  // 1. Подсветка клеток
-  for (let r = 0; r < 8; r++) {
-    for (let c = 0; c < 8; c++) {
-      const cell = cells[r * 8 + c];
+  // 1. Подсветка клеток (обход по визуальным координатам)
+  for (let vr = 0; vr < 8; vr++) {
+    for (let vc = 0; vc < 8; vc++) {
+      const r = boardFlipped ? 7 - vr : vr;
+      const c = boardFlipped ? 7 - vc : vc;
+
+      const cell = cells[vr * 8 + vc];
       cell.className = 'cell';
       cell.innerHTML = '';
 
@@ -942,19 +951,22 @@ function render() {
 
   for (const p of state.pieces) {
     let slot = domMap.get(p.id);
-    const flipped = state.mode === 'pvp' && p.color === 'black';
+    const svgFlipped = state.mode === 'pvp' && p.color === 'black';
 
     if (!slot) {
       slot = document.createElement('div');
       slot.className = 'piece-slot';
       slot.dataset.id = p.id;
-      slot.innerHTML = pieceSvg(p.type, p.color, flipped);
+      slot.innerHTML = pieceSvg(p.type, p.color, svgFlipped);
       layerEl.appendChild(slot);
     } else {
       const svg = slot.querySelector('.piece-svg');
-      if (svg) svg.classList.toggle('flipped', flipped);
+      if (svg) svg.classList.toggle('flipped', svgFlipped);
     }
-    slot.style.transform = `translate(${p.c * 100}%, ${p.r * 100}%)`;
+
+    const vr = boardFlipped ? 7 - p.r : p.r;
+    const vc = boardFlipped ? 7 - p.c : p.c;
+    slot.style.transform = `translate(${vc * 100}%, ${vr * 100}%)`;
   }
 
   // 3. Статус
@@ -967,13 +979,21 @@ function render() {
   const selObj = state.pieces.find(p => p.id === state.selectedId);
   document.getElementById('statusSelected').textContent =
     selObj ? CFG.names[selObj.type] : 'Не выбрана';
+
+  // 4. Подписи файлов/рангов
+  updateLabels();
 }
 
 /* ============================================================
    ИГРОВОЙ ЦИКЛ
    ============================================================ */
-function onCellClick(r, c) {
+// Принимает ВИЗУАЛЬНЫЕ координаты клетки (r, c в DOM)
+function onCellClick(vr, vc) {
   if (state.gameOver || state.aiThinking) return;
+
+  const boardFlipped = isBoardFlipped();
+  const r = boardFlipped ? 7 - vr : vr;
+  const c = boardFlipped ? 7 - vc : vc;
 
   const move = state.validMoves.find(m => m.r === r && m.c === c);
   if (move && state.selectedId !== null) {
@@ -1025,7 +1045,7 @@ function performMove(pieceId, toR, toC, isCapture) {
     }
   }
 
-  // Проверка ничьи — не осталось «важных» фигур
+  // Ничья — не осталось «важных» фигур
   if (!anyMajor(state.pieces)) {
     endGame('🤝', 'Ничья!', 'На доске не осталось ни одной Конницы и ни одного Лучника.');
     return;
@@ -1034,7 +1054,7 @@ function performMove(pieceId, toR, toC, isCapture) {
   state.turn = state.turn === 'black' ? 'white' : 'black';
   if (state.turn === 'black') state.moveCount++;
 
-  // Проверка пата
+  // Пат
   if (allMoves(state.pieces, state.turn).length === 0) {
     endGame('🤝', 'Ничья (Пат)!',
       'У стороны, чья очередь ходить, не осталось доступных ходов.');
@@ -1092,7 +1112,9 @@ function resetGame() {
   document.getElementById('historyText').textContent =
     state.mode === 'ai_white'
       ? 'Бот (чёрные) делает первый ход...'
-      : 'Сделайте первый ход чёрными (сверху)';
+      : state.mode === 'ai_black'
+        ? 'Сделайте первый ход чёрными (снизу)'
+        : 'Сделайте первый ход чёрными (сверху)';
 
   render();
   triggerAi();
