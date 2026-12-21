@@ -123,7 +123,6 @@
   }
   .main-menu.show { display: flex; }
 
-  /* Шапка профиля */
   .profile-bar {
     width: 100%; max-width: 400px;
     display: flex; align-items: center; justify-content: space-between;
@@ -547,7 +546,6 @@
   .puzzle-piece-slot .piece-svg.tall { width: 92%; height: 92%; }
   .puzzle-piece-slot .piece-svg.flipped { transform: rotate(180deg); }
 
-  /* Модалка гостя */
   .guest-modal .modal-panel h3 { color: var(--yellow); }
   .guest-modal .feature-list {
     text-align: left; font-size: 13px; color: #d1d5db;
@@ -556,6 +554,71 @@
   }
   .guest-modal .feature-list li { list-style: none; display: flex; gap: 8px; align-items: flex-start; }
   .guest-modal .feature-list .ico { color: var(--yellow); font-weight: 900; }
+
+  /* ===== НОВОЕ: ТАБЛИЦА ЛИДЕРОВ ===== */
+  .leaderboard-row {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px;
+    padding: 11px 14px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    font-size: 14px; font-weight: 700;
+  }
+  .leaderboard-row.me { border-color: var(--yellow); background: rgba(255,214,0,.10); }
+  .leaderboard-row .lb-line { color: var(--text); }
+  .leaderboard-row .lb-place { color: var(--yellow); font-weight: 900; margin-right: 6px; }
+  .leaderboard-row .lb-name { color: var(--text); }
+  .leaderboard-row .lb-pts { color: var(--muted); font-weight: 600; }
+  .leaderboard-empty {
+    text-align: center; color: var(--muted); font-size: 13px; padding: 18px 0;
+  }
+
+  /* ===== НОВОЕ: МАТЧМЕЙКИНГ / ПОИСК ===== */
+  .matchmaking-modal .modal-panel { gap: 12px; }
+  .mm-timer {
+    font-size: 40px; font-weight: 900; color: var(--yellow);
+    letter-spacing: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+  .mm-status { font-size: 13px; color: #d1d5db; line-height: 1.4; }
+  .mm-spinner {
+    width: 34px; height: 34px; margin: 0 auto;
+    border: 4px solid var(--border);
+    border-top-color: var(--yellow);
+    border-radius: 50%;
+    animation: spin 0.9s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .online-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 11px; font-weight: 700;
+    color: var(--ok);
+    background: rgba(74,222,128,.12);
+    border: 1px solid #166534;
+    padding: 4px 10px; border-radius: 999px;
+  }
+  .online-badge .dot {
+    width: 7px; height: 7px; border-radius: 50%; background: var(--ok);
+    box-shadow: 0 0 8px rgba(74,222,128,.9);
+  }
+
+  .opp-info {
+    width: 100%; max-width: 400px;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px;
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 8px 12px; margin-top: 6px;
+    font-size: 13px;
+  }
+  .opp-info .opp-name { font-weight: 800; color: var(--text); }
+  .opp-info .opp-elo { color: var(--yellow); font-weight: 700; }
+  .opp-info .opp-side { font-size: 11px; color: var(--muted); }
+
+  .waiting-turn {
+    font-size: 12px; color: var(--muted); text-align: center;
+  }
 </style>
 </head>
 <body>
@@ -639,7 +702,7 @@
         <path d="M28 50 L44 66 L74 34" fill="none" stroke="#1a1a1a" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
     </button>
-    <button class="menu-square" id="btnSquare2" aria-label="Рейтинг">
+    <button class="menu-square" id="btnSquare2" aria-label="Таблица лидеров">
       <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
         <path d="M20 82 L30 30 L50 50 L70 30 L80 82 Z" fill="none" stroke="#1a1a1a" stroke-width="8" stroke-linejoin="round"/>
       </svg>
@@ -647,7 +710,7 @@
   </div>
 
   <div class="menu-points" id="menuPoints">
-    <span class="pts-num" id="menuPointsValue">1000</span>
+    <span class="pts-num" id="menuPointsValue">100</span>
     <span class="pts-label">очков</span>
   </div>
 
@@ -661,6 +724,14 @@
     <button class="game-back-btn" id="btnGameBack">← Меню</button>
     <div class="g-title" id="gameTitle">Прорыв</div>
     <div style="width:70px;"></div>
+  </div>
+
+  <div class="opp-info" id="oppInfo" style="display:none;">
+    <div>
+      <div class="opp-name" id="oppName">Соперник</div>
+      <div class="opp-side" id="oppSide">—</div>
+    </div>
+    <div class="opp-elo" id="oppElo">—</div>
   </div>
 
   <div class="board-section">
@@ -773,6 +844,39 @@
   </div>
 </div>
 
+<!-- ===== НОВОЕ: МОДАЛКА ТАБЛИЦЫ ЛИДЕРОВ ===== -->
+<div class="modal-bg" id="leaderboardModal">
+  <div class="modal-panel" style="max-width:420px; max-height:82vh;">
+    <h3>Таблица лидеров</h3>
+    <p style="font-size:12px; color:var(--muted); margin-top:-6px;">Топ-25 · обновляется автоматически</p>
+    <div class="sheet-list" id="leaderboardList" style="max-height:56vh;">
+      <div class="leaderboard-empty">Загрузка…</div>
+    </div>
+    <button class="grey-modal-btn" id="btnLeaderboardClose">Закрыть</button>
+  </div>
+</div>
+
+<!-- ===== НОВОЕ: МОДАЛКА ПОИСКА СОПЕРНИКА ===== -->
+<div class="modal-bg matchmaking-modal" id="matchmakingModal">
+  <div class="modal-panel">
+    <div class="mm-spinner" id="mmSpinner"></div>
+    <h3 id="mmTitle">Поиск соперника…</h3>
+    <div class="mm-timer" id="mmTimer">60</div>
+    <div class="mm-status" id="mmStatus">Ищем игрока с подходящим рейтингом (разница ≤ 25 очков)</div>
+    <button class="grey-modal-btn" id="btnMmCancel">Отмена</button>
+  </div>
+</div>
+
+<!-- ===== НОВОЕ: МОДАЛКА ОЖИДАНИЯ СОПЕРНИКА (после найденной комнаты) ===== -->
+<div class="modal-bg" id="waitOppModal">
+  <div class="modal-panel">
+    <div class="mm-spinner"></div>
+    <h3>Соперник найден!</h3>
+    <p id="waitOppDesc">Ожидание готовности соперника…</p>
+    <button class="grey-modal-btn" id="btnWaitCancel">Покинуть комнату</button>
+  </div>
+</div>
+
 <script>
 'use strict';
 
@@ -787,12 +891,44 @@ const TABLE = 'games';
 const COLUMN = 'game_data';
 
 /* ============================================================
+   НОВЫЕ КОНСТАНТЫ РЕЙТИНГА
+   ============================================================ */
+const RATING_START = 100;
+const RATING_MAX = 3500;
+const RATING_MIN = 0;
+
+function clampRating(v) {
+  if (typeof v !== 'number' || !isFinite(v)) return RATING_START;
+  if (v < RATING_MIN) return RATING_MIN;
+  if (v > RATING_MAX) return RATING_MAX;
+  return Math.round(v);
+}
+
+/* ============================================================
    СОСТОЯНИЕ ПОЛЬЗОВАТЕЛЯ
    ============================================================ */
 let currentUser = null;      // объект Supabase Auth user
 let currentProfile = null;   // { nickname, elo, ... } из таблицы games
 let isGuest = false;         // режим гостя
 let guestMatchPlayed = false;
+
+/* Онлайн-состояние */
+const online = {
+  searching: false,
+  searchChannel: null,
+  searchTimerInterval: null,
+  searchDeadline: 0,
+  queueRowId: null,
+  roomId: null,
+  roomChannel: null,
+  myColor: null,        // 'white' | 'black'
+  opponent: null,       // { userId, nickname, elo }
+  isMyTurn: false,
+  matchActive: false,
+  heartbeatInterval: null,
+  lastOppSeen: 0,
+  oppLeftHandled: false
+};
 
 /* ============================================================
    УТИЛИТЫ ПРОФИЛЯ
@@ -809,7 +945,10 @@ async function loadProfile(userId) {
   if (!data) return null;
 
   try {
-    return JSON.parse(data[COLUMN]);
+    const p = JSON.parse(data[COLUMN]);
+    if (typeof p.elo !== 'number') p.elo = RATING_START;
+    p.elo = clampRating(p.elo);
+    return p;
   } catch (e) {
     console.warn('parse profile error', e);
     return null;
@@ -817,6 +956,9 @@ async function loadProfile(userId) {
 }
 
 async function saveProfile(userId, profile) {
+  if (profile && typeof profile.elo === 'number') {
+    profile.elo = clampRating(profile.elo);
+  }
   const payload = { user_id: userId, [COLUMN]: JSON.stringify(profile) };
   const { error } = await sb
     .from(TABLE)
@@ -829,10 +971,16 @@ async function createProfileIfNeeded(user, nickname) {
   if (!profile) {
     profile = {
       nickname: nickname || (user.email ? user.email.split('@')[0] : 'Player'),
-      elo: 1000,
+      elo: RATING_START,
       createdAt: Date.now()
     };
     await saveProfile(user.id, profile);
+  } else {
+    // на случай старых профилей с 1000
+    if (typeof profile.elo !== 'number' || profile.elo > RATING_MAX || profile.elo < RATING_MIN) {
+      profile.elo = clampRating(profile.elo || RATING_START);
+      await saveProfile(user.id, profile);
+    }
   }
   return profile;
 }
@@ -895,11 +1043,9 @@ async function signUpEmail() {
     return;
   }
 
-  // Создаём профиль
   await createProfileIfNeeded(data.user, nickname);
   setAuthError('regError', 'Готово! Входим...', true);
 
-  // Если сессия не создана (нужно подтверждение email) — сообщаем
   const { data: sess } = await sb.auth.getSession();
   if (!sess.session) {
     setAuthError('regError', 'Подтвердите email, затем войдите.', true);
@@ -929,6 +1075,7 @@ async function signInEmail() {
 }
 
 async function signOut() {
+  cleanupOnline();
   await sb.auth.signOut();
   currentUser = null;
   currentProfile = null;
@@ -964,7 +1111,6 @@ async function checkSession() {
 
 sb.auth.onAuthStateChange(async (event, session) => {
   if (event === 'SIGNED_IN' && session && session.user) {
-    // Не дублируем, если уже вошли
     if (!currentUser || currentUser.id !== session.user.id) {
       await enterAfterAuth(session.user);
     }
@@ -988,6 +1134,7 @@ function showAuthScreen() {
   document.getElementById('mainMenu').classList.remove('show');
   document.getElementById('gameScreen').classList.remove('show');
   document.getElementById('puzzleScreen').classList.remove('show');
+  closeAllModals();
 }
 
 function hideAuthScreen() {
@@ -1005,13 +1152,12 @@ function showMainMenu() {
     eloEl.textContent = 'Рейтинг: —';
   } else {
     const nick = currentProfile ? currentProfile.nickname : (currentUser ? currentUser.email : '—');
-    const elo = currentProfile && typeof currentProfile.elo === 'number' ? currentProfile.elo : 1000;
+    const elo = currentProfile && typeof currentProfile.elo === 'number' ? currentProfile.elo : RATING_START;
     avatarEl.textContent = (nick || '?').charAt(0).toUpperCase();
     nameEl.textContent = nick;
     eloEl.textContent = 'Рейтинг: ' + elo;
   }
 
-  // Закрытые кнопки онлайн и рейтинг для гостя
   const sq1 = document.getElementById('btnSquare1');
   const sq2 = document.getElementById('btnSquare2');
   [sq1, sq2].forEach(sq => {
@@ -1026,11 +1172,9 @@ function showMainMenu() {
     }
   });
 
-  // Очки в меню
-  const pts = isGuest ? '—' : (currentProfile && typeof currentProfile.elo === 'number' ? currentProfile.elo : 1000);
+  const pts = isGuest ? '—' : (currentProfile && typeof currentProfile.elo === 'number' ? currentProfile.elo : RATING_START);
   document.getElementById('menuPointsValue').textContent = String(pts);
 
-  // Кнопка "Выйти из аккаунта" только для авторизованных
   document.getElementById('btnLogout').style.display = isGuest ? 'none' : 'inline-block';
 
   document.getElementById('mainMenu').classList.add('show');
@@ -1134,7 +1278,10 @@ const state = {
   snapshots: [],
   bookLineIndex: 0,
   slowCells: [],
-  fastCells: []
+  fastCells: [],
+  onlineMode: false,
+  myColor: null,
+  opponentLeft: false
 };
 
 let nextId = 1;
@@ -2025,6 +2172,10 @@ const ranksEl = document.getElementById('ranksCol');
 const filesEl = document.getElementById('filesRow');
 
 function isBoardFlipped() {
+  if (state.onlineMode) {
+    // В онлайне каждый смотрит со своей стороны
+    return state.myColor !== 'white';
+  }
   if (state.modeId === 'white') return false;
   return true;
 }
@@ -2135,7 +2286,6 @@ function currentPieceSvg(type, color, flipped) {
   if (state.botId === 'santa') return pieceSvgNewYear(type, color, flipped);
   return pieceSvg(type, color, flipped);
 }
-
 function render() {
   const cells = gridEl.children;
   const boardFlipped = isBoardFlipped();
@@ -2147,217 +2297,187 @@ function render() {
       cell.className = 'cell';
       if (isSlowCell(r, c)) cell.classList.add('slow');
       if (isFastCell(r, c)) cell.classList.add('fast');
-      cell.innerHTML = '';
-      if (state.lastMove &&
-          ((state.lastMove.fromR === r && state.lastMove.fromC === c) ||
-           (state.lastMove.toR === r && state.lastMove.toC === c)))
-        cell.classList.add('last-move');
-      const sel = state.pieces.find(p => p.id === state.selectedId);
-      if (sel && sel.r === r && sel.c === c) cell.classList.add('selected');
-      const hint = state.validMoves.find(m => m.r === r && m.c === c);
-      if (hint) {
-        const mark = document.createElement('div');
-        mark.className = hint.capture ? 'capture-ring' : 'move-dot';
-        cell.appendChild(mark);
-      }
+      if (state.lastMove && state.lastMove.toR === r && state.lastMove.toC === c) cell.classList.add('last-move');
+      const piece = state.pieces.find(p => p.r === r && p.c === c);
+      if (piece && state.selectedId === piece.id) cell.classList.add('selected');
     }
   }
 
-  const isSanta = state.botId === 'santa';
-  const domMap = new Map();
-  Array.from(layerEl.children).forEach(el => domMap.set(Number(el.dataset.id), el));
-  const alive = new Set(state.pieces.map(p => p.id));
-  domMap.forEach((el, id) => { if (!alive.has(id)) el.remove(); });
-
+  const cellSize = gridEl.clientWidth / CFG.COLS;
+  const cellH = gridEl.clientHeight / CFG.ROWS;
+  layerEl.innerHTML = '';
   for (const p of state.pieces) {
-    let slot = domMap.get(p.id);
-    const svgFlipped = state.modeId === 'pvp' && p.color === 'black';
-    const desiredKind = isSanta ? 'santa' : 'normal';
-    if (!slot) {
-      slot = document.createElement('div');
-      slot.className = 'piece-slot';
-      slot.dataset.id = p.id;
-      slot.dataset.kind = desiredKind;
-      slot.innerHTML = currentPieceSvg(p.type, p.color, svgFlipped);
-      layerEl.appendChild(slot);
-    } else {
-      if (slot.dataset.kind !== desiredKind) {
-        slot.dataset.kind = desiredKind;
-        slot.innerHTML = currentPieceSvg(p.type, p.color, svgFlipped);
-      } else {
-        const svg = slot.querySelector('.piece-svg');
-        if (svg) svg.classList.toggle('flipped', svgFlipped);
-      }
-    }
     const vr = boardFlipped ? CFG.ROWS - 1 - p.r : p.r;
     const vc = boardFlipped ? CFG.COLS - 1 - p.c : p.c;
-    slot.style.transform = `translate(${vc * 100}%, ${vr * 100}%)`;
+    const slot = document.createElement('div');
+    slot.className = 'piece-slot';
+    slot.style.transform = `translate(${vc * cellSize}px, ${vr * cellH}px)`;
+    slot.innerHTML = currentPieceSvg(p.type, p.color, false);
+    layerEl.appendChild(slot);
   }
 
-  document.getElementById('statusTurn').textContent = state.aiThinking
-    ? 'Бот думает...'
-    : (state.gameOver ? 'Игра окончена'
-       : (state.turn === 'black' ? 'Ход чёрных' : 'Ход белых'));
-  document.getElementById('statusMoveNum').textContent = state.moveCount;
-  const selObj = state.pieces.find(p => p.id === state.selectedId);
-  document.getElementById('statusSelected').textContent =
-    selObj ? CFG.names[selObj.type] : '—';
-  updateLabels();
+  const board = boardFromPieces(state.pieces);
+  for (const m of state.validMoves) {
+    const vr = boardFlipped ? CFG.ROWS - 1 - m.r : m.r;
+    const vc = boardFlipped ? CFG.COLS - 1 - m.c : m.c;
+    const cell = cells[vr * CFG.COLS + vc];
+    const dot = document.createElement('div');
+    dot.className = m.capture ? 'capture-ring' : 'move-dot';
+    cell.appendChild(dot);
+  }
+
+  document.getElementById('statusTurn').textContent = state.turn === 'white' ? 'Ход белых' : 'Ход чёрных';
+  document.getElementById('statusMoveNum').textContent = String(state.moveCount);
+  document.getElementById('statusSelected').textContent = state.selectedId ? 'да' : '—';
 }
 
-function onCellClick(vr, vc) {
+function canPlayerMove(color) {
+  if (state.onlineMode) return color === state.myColor && state.turn === state.myColor && !state.gameOver;
+  if (state.modeId === 'pvp') return true;
+  return color === (state.modeId === 'white' ? 'white' : 'black') && state.turn === color;
+}
+
+function onCellClick(r, c) {
   if (state.gameOver || state.aiThinking) return;
-  const humanColor = state.modeId === 'white' ? 'white'
-                   : state.modeId === 'black' ? 'black'
-                   : null;
-  if (humanColor && state.turn !== humanColor) return;
+  if (state.onlineMode && state.turn !== state.myColor) return;
+  const piece = state.pieces.find(p => p.r === r && p.c === c);
 
-  const boardFlipped = isBoardFlipped();
-  const r = boardFlipped ? CFG.ROWS - 1 - vr : vr;
-  const c = boardFlipped ? CFG.COLS - 1 - vc : vc;
-
-  const move = state.validMoves.find(m => m.r === r && m.c === c);
-  if (move && state.selectedId !== null) {
-    performMove(state.selectedId, move.r, move.c, move.capture);
-    return;
+  if (state.selectedId !== null) {
+    const move = state.validMoves.find(m => m.r === r && m.c === c);
+    if (move) {
+      const selected = state.pieces.find(p => p.id === state.selectedId);
+      if (selected && !canPlayerMove(selected.color)) return;
+      const fullMove = {
+        pieceId: state.selectedId, fromR: selected.r, fromC: selected.c,
+        toR: r, toC: c, capture: move.capture
+      };
+      if (state.onlineMode) sendOnlineMove(fullMove);
+      else executeMove(fullMove);
+      return;
+    }
   }
-  const clicked = at(state.pieces, r, c);
-  if (clicked && clicked.color === state.turn) {
-    state.selectedId = clicked.id;
-    state.validMoves = getMoves(state.pieces, clicked);
+
+  if (piece) {
+    if (!canPlayerMove(piece.color)) return;
+    if (state.onlineMode && piece.color !== state.myColor) return;
+    state.selectedId = piece.id;
+    state.validMoves = getMoves(state.pieces, piece);
+    render();
   } else {
     state.selectedId = null;
     state.validMoves = [];
+    render();
   }
-  render();
 }
 
-function performMove(pieceId, toR, toC, isCapture) {
-  const actor = state.pieces.find(p => p.id === pieceId);
+function executeMove(move) {
+  const actor = state.pieces.find(p => p.id === move.pieceId);
   if (!actor) return;
-  const fromR = actor.r, fromC = actor.c;
-
-  if (isCapture) {
-    state.pieces = state.pieces.filter(p => !(p.r === toR && p.c === toC));
-  }
-  actor.r = toR; actor.c = toC;
-  state.lastMove = { fromR, fromC, toR, toC };
+  state.history.push({
+    pieceId: move.pieceId, fromR: actor.r, fromC: actor.c,
+    toR: move.toR, toC: move.toC, capture: move.capture
+  });
+  state.pieces = applyMove(state.pieces, move);
+  state.lastMove = { toR: move.toR, toC: move.toC };
+  state.moveCount++;
   state.selectedId = null;
   state.validMoves = [];
 
-  state.history.push({
-    pieceId, fromR, fromC, toR, toC,
-    capture: isCapture,
-    color: actor.color,
-    type: actor.type,
-    moveNumber: state.moveCount
-  });
-  state.snapshots.push(state.pieces.map(p => ({ ...p })));
+  const finishBlack = majorOnFinish(state.pieces, 'black');
+  const finishWhite = majorOnFinish(state.pieces, 'white');
 
-  if (actor.type !== 'wall') {
-    const finishRow = actor.color === 'black' ? CFG.ROWS - 1 : 0;
-    if (actor.r === finishRow) {
-      const winnerGen = actor.color === 'black' ? 'чёрных' : 'белых';
-      handleGameEnd('win', actor.color);
-      endGame('🏆', `Победа ${winnerGen}!`,
-        `${CFG.names[actor.type]} дошёл до финишной линии.`);
-      return;
-    }
-  }
-  if (!anyMajor(state.pieces)) {
-    handleGameEnd('draw', null);
-    endGame('🤝', 'Ничья!', 'На доске не осталось ни одной Конницы и ни одного Лучника.');
-    return;
-  }
+  if (finishBlack || finishWhite) { render(); endGame(finishBlack ? 'black' : 'white'); return; }
+  if (!anyMajor(state.pieces)) { render(); endGame('draw'); return; }
 
-  state.turn = state.turn === 'black' ? 'white' : 'black';
-  if (state.turn === 'black') state.moveCount++;
-
-  if (allMoves(state.pieces, state.turn).length === 0) {
-    handleGameEnd('draw', null);
-    endGame('🤝', 'Ничья (пат)!', 'У стороны, чья очередь ходить, не осталось доступных ходов.');
-    return;
-  }
-
+  state.turn = state.turn === 'white' ? 'black' : 'white';
   render();
-  triggerAi();
-}
 
-function triggerAi() {
-  if (state.gameOver) return;
+  if (state.onlineMode) { state.isMyTurn = state.turn === state.myColor; return; }
   if (state.modeId === 'pvp') return;
-  const aiColor = state.modeId === 'white' ? 'black' : 'white';
-  if (state.turn !== aiColor) return;
-  state.aiThinking = true;
-  render();
-  setTimeout(() => {
-    const move = chooseAiMove(aiColor);
-    state.aiThinking = false;
-    if (!move) {
-      handleGameEnd('draw', null);
-      endGame('🤝', 'Ничья!', 'У бота не осталось доступных ходов.');
-      return;
-    }
-    performMove(move.pieceId, move.toR, move.toC, move.capture);
-  }, 200);
+
+  const playerColor = state.modeId === 'white' ? 'white' : 'black';
+  if (state.turn !== playerColor) {
+    state.aiThinking = true;
+    setTimeout(() => {
+      const aiColor = state.turn;
+      const m = chooseAiMove(aiColor);
+      state.aiThinking = false;
+      if (m) executeMove(m);
+    }, 120);
+  }
 }
 
-/* ============================================================
-   ОБНОВЛЕНИЕ РЕЙТИНГА ПОСЛЕ ПАРТИИ
-   ============================================================ */
-
-async function handleGameEnd(result, winnerColor) {
-  if (isGuest) {
-    guestMatchPlayed = true;
-    return;
-  }
-  if (!currentUser || !currentProfile) return;
-
-  // Определяем результат для игрока
-  const humanColor = state.modeId === 'white' ? 'white'
-                   : state.modeId === 'black' ? 'black'
-                   : null;
-
-  let outcome = 0; // 1 win, -1 loss, 0 draw
-  if (result === 'draw') outcome = 0;
-  else if (humanColor && winnerColor) {
-    outcome = (winnerColor === humanColor) ? 1 : -1;
-  }
-
-  const bot = BOTS.find(b => b.id === state.botId);
-  const botElo = bot ? bot.elo : 1000;
-  const playerElo = currentProfile.elo || 1000;
-
-  // Простая формула Эло
-  const K = 32;
-  const expected = 1 / (1 + Math.pow(10, (botElo - playerElo) / 400));
-  const actual = outcome === 1 ? 1 : outcome === -1 ? 0 : 0.5;
-  const newElo = Math.max(100, Math.round(playerElo + K * (actual - expected)));
-
-  currentProfile.elo = newElo;
-  await saveProfile(currentUser.id, currentProfile);
-}
-
-function endGame(emoji, title, desc) {
+async function endGame(winnerColor) {
+  if (state.gameOver) return;
   state.gameOver = true;
+  state.selectedId = null;
+  state.validMoves = [];
   render();
-  document.getElementById('endEmoji').textContent = emoji;
-  document.getElementById('endTitle').textContent = title;
-  document.getElementById('endDesc').textContent = desc;
-  setTimeout(() => {
-    document.getElementById('endModal').classList.add('open');
 
-    // Если гость сыграл пробную партию — показываем предложение зарегистрироваться
-    if (isGuest && guestMatchPlayed) {
-      setTimeout(() => {
-        document.getElementById('endModal').classList.remove('open');
-        document.getElementById('guestModal').classList.add('open');
-      }, 1500);
-    }
-  }, 300);
+  const playerColor = state.onlineMode ? state.myColor : (state.modeId === 'white' ? 'white' : 'black');
+  const draw = winnerColor === 'draw';
+  const playerWon = !draw && winnerColor === playerColor;
+
+  const endEmoji = document.getElementById('endEmoji');
+  const endTitle = document.getElementById('endTitle');
+  const endDesc = document.getElementById('endDesc');
+
+  if (draw) {
+    endEmoji.textContent = '🤝'; endTitle.textContent = 'Ничья';
+    endDesc.textContent = 'Все боевые фигуры уничтожены.';
+  } else if (playerWon) {
+    endEmoji.textContent = '🏆'; endTitle.textContent = 'Победа!';
+    endDesc.textContent = 'Вы прорвались к финишу.';
+  } else {
+    endEmoji.textContent = '💀'; endTitle.textContent = 'Поражение';
+    endDesc.textContent = 'Соперник оказался быстрее.';
+  }
+
+  if (!isGuest && currentProfile && !draw) {
+    const movesPlayed = state.moveCount;
+    const myMajors = state.pieces.filter(p => p.color === playerColor && p.type !== 'wall').length;
+    const delta = computeRatingDelta(playerWon, movesPlayed, myMajors, 5, state.onlineMode);
+    currentProfile.elo = clampRating(currentProfile.elo + delta);
+    await saveProfile(currentUser.id, currentProfile);
+    endDesc.textContent += ` (${delta >= 0 ? '+' : ''}${delta} рейтинга)`;
+  }
+
+  document.getElementById('endModal').classList.add('open');
+
+  if (state.onlineMode) { await notifyOnlineGameOver(winnerColor); refreshLeaderboardIfOpen(); }
+
+  if (isGuest && !state.onlineMode) {
+    guestMatchPlayed = true;
+    setTimeout(() => {
+      document.getElementById('endModal').classList.remove('open');
+      document.getElementById('guestModal').classList.add('open');
+    }, 600);
+  }
 }
 
-function resetGame() {
+function computeRatingDelta(won, movesPlayed, myMajorsLeft, totalMajors, online) {
+  if (won) {
+    let delta = online ? 20 : 12;
+    if (movesPlayed <= 20) delta += 15;
+    else if (movesPlayed <= 40) delta += 10;
+    else if (movesPlayed <= 60) delta += 5;
+    const preserved = myMajorsLeft / totalMajors;
+    if (preserved >= 0.8) delta += 10;
+    else if (preserved >= 0.5) delta += 5;
+    return Math.max(5, Math.min(35, delta));
+  } else {
+    let delta = online ? -20 : -15;
+    if (movesPlayed >= 80) delta += 12;
+    else if (movesPlayed >= 50) delta += 7;
+    else if (movesPlayed >= 30) delta += 3;
+    if (myMajorsLeft >= 3) delta += 5;
+    else if (myMajorsLeft >= 1) delta += 2;
+    return Math.min(-8, Math.max(-25, delta));
+  }
+}
+
+function startNewGame() {
+  if (state.onlineMode) { leaveOnlineRoom(); return; }
   state.pieces = createPieces();
   state.turn = 'black';
   state.moveCount = 0;
@@ -2366,323 +2486,576 @@ function resetGame() {
   state.lastMove = null;
   state.gameOver = false;
   state.aiThinking = false;
-  TT.clear();
-  killers = [];
   state.history = [];
-  state.snapshots = [state.pieces.map(p => ({ ...p }))];
   state.bookLineIndex = Math.floor(Math.random() * CFG.openingBook.length);
-  document.getElementById('endModal').classList.remove('open');
   generateTestCells();
-  render();
-  triggerAi();
-}
 
-function startNewGame() {
-  showGameScreen();
-  resetGame();
-}
-
-/* ============================================================
-   ЗАДАЧИ ДНЯ
-   ============================================================ */
-
-const puzzleState = {
-  taskIndex: 0,
-  basePieces: [],
-  pieces: [],
-  turn: 'white',
-  idealMove: null,
-  selectedId: null,
-  validMoves: [],
-  solved: false,
-  failed: false,
-  showedArrow: false,
-  shownTasks: new Set(),
-  lastRating: null,
-  lastResult: '',
-  _idCounter: 1
-};
-
-const PUZZLE_TASKS = [
-  {
-    turn: 'white',
-    pieces: [
-      ['white','knight',9,2], ['white','knight',9,4], ['white','archer',9,3], ['white','wall',8,1], ['white','wall',8,4],
-      ['black','knight',2,2], ['black','knight',2,4], ['black','archer',1,2], ['black','wall',1,1], ['black','wall',1,4]
-    ],
-    ideal: [9,2,7,2]
-  },
-  {
-    turn: 'black',
-    pieces: [
-      ['black','knight',0,2], ['black','knight',0,3], ['black','archer',0,4], ['black','wall',1,2], ['black','wall',1,3],
-      ['white','knight',8,2], ['white','knight',9,3], ['white','archer',9,4], ['white','wall',8,3], ['white','wall',8,4]
-    ],
-    ideal: [0,2,2,2]
-  }
-];
-
-function loadPuzzleTask(idx) {
-  const task = PUZZLE_TASKS[idx % PUZZLE_TASKS.length];
-  puzzleState._idCounter = 1;
-  puzzleState.basePieces = task.pieces.map(([color, type, r, c]) => ({
-    id: puzzleState._idCounter++, color, type, r, c
-  }));
-  puzzleState.pieces = puzzleState.basePieces.map(p => ({ ...p }));
-  puzzleState.turn = task.turn;
-  puzzleState.solved = false;
-  puzzleState.failed = false;
-  puzzleState.showedArrow = false;
-  puzzleState.selectedId = null;
-  puzzleState.validMoves = [];
-  puzzleState.lastResult = '';
-  puzzleState.lastRating = null;
-  puzzleState.idealMove = {
-    fromR: task.ideal[0], fromC: task.ideal[1],
-    toR: task.ideal[2], toC: task.ideal[3]
-  };
-
-  document.getElementById('puzzleTaskNum').textContent =
-    `Задача №${(idx % PUZZLE_TASKS.length) + 1}`;
-  document.getElementById('puzzleTurn').textContent =
-    task.turn === 'white' ? 'Ход белых' : 'Ход чёрных';
-  document.getElementById('puzzleFeedback').textContent = 'Найдите единственно верный ход.';
-  document.getElementById('puzzleFeedback').className = 'puzzle-feedback';
-  document.getElementById('btnPuzzleNext').disabled = true;
-
-  renderPuzzle();
-}
-
-function renderPuzzle() {
-  const grid = document.getElementById('puzzleBoardGrid');
-  const layer = document.getElementById('puzzlePiecesLayer');
-  grid.innerHTML = '';
-  layer.innerHTML = '';
-
-  for (let r = 0; r < CFG.ROWS; r++) {
-    for (let c = 0; c < CFG.COLS; c++) {
-      const cell = document.createElement('div');
-      cell.className = 'pcell';
-      const clicked = at(puzzleState.pieces, r, c);
-      if (clicked && clicked.id === puzzleState.selectedId) cell.classList.add('selected');
-      const hint = puzzleState.validMoves.find(m => m.r === r && m.c === c);
-      if (hint) {
-        const mark = document.createElement('div');
-        mark.className = hint.capture ? 'capture-ring' : 'move-dot';
-        cell.appendChild(mark);
-      }
-      cell.addEventListener('click', () => onPuzzleCellClick(r, c));
-      grid.appendChild(cell);
-    }
-  }
-
-  for (const p of puzzleState.pieces) {
-    const slot = document.createElement('div');
-    slot.className = 'puzzle-piece-slot';
-    slot.style.transform = `translate(${p.c * 100}%, ${p.r * 100}%)`;
-    slot.innerHTML = pieceSvg(p.type, p.color, false);
-    layer.appendChild(slot);
-  }
-}
-
-function onPuzzleCellClick(r, c) {
-  if (puzzleState.solved || puzzleState.failed) return;
-
-  const move = puzzleState.validMoves.find(m => m.r === r && m.c === c);
-  if (move && puzzleState.selectedId !== null) {
-    // Проверяем правильность
-    const actor = puzzleState.pieces.find(p => p.id === puzzleState.selectedId);
-    const ideal = puzzleState.idealMove;
-
-    if (actor && actor.r === ideal.fromR && actor.c === ideal.fromC &&
-        r === ideal.toR && c === ideal.toC) {
-      puzzleState.solved = true;
-      puzzleState.pieces = puzzleState.pieces.filter(p => !(p.r === r && p.c === c));
-      actor.r = r; actor.c = c;
-      const fb = document.getElementById('puzzleFeedback');
-      fb.textContent = 'Верно! Единственный ход. ★';
-      fb.className = 'puzzle-feedback ok';
-      document.getElementById('btnPuzzleNext').disabled = false;
-      renderPuzzle();
-    } else {
-      puzzleState.failed = true;
-      const fb = document.getElementById('puzzleFeedback');
-      fb.textContent = 'Неверно. Попробуйте другую задачу.';
-      fb.className = 'puzzle-feedback bad';
-      document.getElementById('btnPuzzleNext').disabled = false;
-      renderPuzzle();
-    }
+  const playerColor = state.modeId === 'white' ? 'white' : 'black';
+  if (state.modeId === 'pvp') {
+    state.turn = 'black';
+  } else if (state.turn !== playerColor) {
+    updateLabels(); render();
+    state.aiThinking = true;
+    setTimeout(() => {
+      const m = chooseAiMove(state.turn);
+      state.aiThinking = false;
+      if (m) executeMove(m);
+    }, 300);
     return;
   }
-
-  const clicked = at(puzzleState.pieces, r, c);
-  if (clicked && clicked.color === puzzleState.turn) {
-    puzzleState.selectedId = clicked.id;
-    puzzleState.validMoves = getMoves(puzzleState.pieces, clicked);
-  } else {
-    puzzleState.selectedId = null;
-    puzzleState.validMoves = [];
-  }
-  renderPuzzle();
+  updateLabels(); render();
 }
 
-/* ============================================================
-   ШТОРКИ: СЛОЖНОСТЬ / РЕЖИМ
-   ============================================================ */
-
-function renderDifficultyList() {
+function buildDifficultyList() {
   const list = document.getElementById('difficultyList');
   list.innerHTML = '';
   for (const bot of BOTS) {
-    const item = document.createElement('div');
-    item.className = 'sheet-item' + (state.botId === bot.id ? ' active' : '');
-    item.innerHTML = `
+    const btn = document.createElement('button');
+    btn.className = 'sheet-item' + (bot.id === state.botId ? ' active' : '');
+    btn.innerHTML = `
       <div>
         <div>${bot.name}</div>
         <div class="si-sub">${bot.sub}</div>
       </div>
-      <div style="display:flex;align-items:center;">
+      <div>
         <span class="si-elo">${bot.elo}</span>
-        ${state.botId === bot.id ? '<span class="si-check">✓</span>' : ''}
-      </div>
-    `;
-    item.addEventListener('click', () => {
+        ${bot.id === state.botId ? '<span class="si-check">✓</span>' : ''}
+      </div>`;
+    btn.addEventListener('click', () => {
       state.botId = bot.id;
-      document.getElementById('difficultyValue').textContent = `${bot.name} · ${bot.elo}`;
+      const b = BOTS.find(x => x.id === bot.id);
+      document.getElementById('difficultyValue').textContent = `${b.name} · ${b.elo}`;
       document.getElementById('difficultySheetBg').classList.remove('open');
-      renderDifficultyList();
     });
-    list.appendChild(item);
+    list.appendChild(btn);
   }
 }
 
-function renderModeList() {
+function buildModeList() {
   const list = document.getElementById('modeList');
   list.innerHTML = '';
-  for (const mode of MODES) {
-    const item = document.createElement('div');
-    item.className = 'sheet-item' + (state.modeId === mode.id ? ' active' : '');
-    item.innerHTML = `
+  for (const m of MODES) {
+    const btn = document.createElement('button');
+    btn.className = 'sheet-item' + (m.id === state.modeId ? ' active' : '');
+    btn.innerHTML = `
       <div>
-        <div>${mode.name}</div>
-        <div class="si-sub">${mode.sub}</div>
+        <div>${m.name}</div>
+        <div class="si-sub">${m.sub}</div>
       </div>
-      ${state.modeId === mode.id ? '<span class="si-check">✓</span>' : ''}
-    `;
-    item.addEventListener('click', () => {
-      state.modeId = mode.id;
-      document.getElementById('modeValue').textContent = mode.name;
+      ${m.id === state.modeId ? '<span class="si-check">✓</span>' : ''}`;
+    btn.addEventListener('click', () => {
+      state.modeId = m.id;
+      document.getElementById('modeValue').textContent = m.name;
       document.getElementById('modeSheetBg').classList.remove('open');
-      renderModeList();
+      startNewGame();
     });
-    list.appendChild(item);
+    list.appendChild(btn);
   }
 }
 
-/* ============================================================
-   ИНИЦИАЛИЗАЦИЯ И ОБРАБОТЧИКИ
-   ============================================================ */
+let leaderboardOpen = false;
 
-function initApp() {
-  // Сетка и подписи
-  initGrid();
-  updateLabels();
-
-  // Кнопки стартового экрана
-  document.getElementById('btnGoLogin').addEventListener('click', () => {
-    document.getElementById('authLanding').classList.add('hidden');
-    document.getElementById('authLoginForm').classList.remove('hidden');
-    setAuthError('loginError', '');
+async function loadLeaderboard() {
+  const listEl = document.getElementById('leaderboardList');
+  listEl.innerHTML = '<div class="leaderboard-empty">Загрузка…</div>';
+  const { data, error } = await sb.from(TABLE).select(COLUMN).limit(200);
+  if (error) {
+    listEl.innerHTML = '<div class="leaderboard-empty">Ошибка загрузки</div>';
+    console.warn('leaderboard error', error);
+    return;
+  }
+  const players = [];
+  for (const row of data || []) {
+    try {
+      const p = JSON.parse(row[COLUMN]);
+      if (p && typeof p.elo === 'number' && p.nickname) {
+        players.push({ nickname: p.nickname, elo: clampRating(p.elo) });
+      }
+    } catch (e) {}
+  }
+  players.sort((a, b) => b.elo - a.elo);
+  const top = players.slice(0, 25);
+  if (!top.length) {
+    listEl.innerHTML = '<div class="leaderboard-empty">Пока нет игроков</div>';
+    return;
+  }
+  listEl.innerHTML = '';
+  top.forEach((p, idx) => {
+    const row = document.createElement('div');
+    row.className = 'leaderboard-row';
+    if (currentProfile && p.nickname === currentProfile.nickname) row.classList.add('me');
+    row.innerHTML = `
+      <div class="lb-line">
+        <span class="lb-place">${idx + 1}.</span>
+        <span class="lb-name">${escapeHtml(p.nickname)}</span>
+      </div>
+      <div class="lb-pts">(${p.elo})</div>`;
+    listEl.appendChild(row);
   });
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
+function openLeaderboard() {
+  leaderboardOpen = true;
+  document.getElementById('leaderboardModal').classList.add('open');
+  loadLeaderboard();
+}
+
+function closeLeaderboard() {
+  leaderboardOpen = false;
+  document.getElementById('leaderboardModal').classList.remove('open');
+}
+
+function refreshLeaderboardIfOpen() {
+  if (leaderboardOpen) loadLeaderboard();
+}
+
+async function startMatchmaking() {
+  if (isGuest) { document.getElementById('guestModal').classList.add('open'); return; }
+  if (!currentUser || !currentProfile) return;
+
+  online.searching = true;
+  online.oppLeftHandled = false;
+  document.getElementById('matchmakingModal').classList.add('open');
+  document.getElementById('mmTitle').textContent = 'Поиск соперника…';
+  document.getElementById('mmStatus').textContent = 'Ищем игрока с рейтингом ±25';
+  document.getElementById('mmSpinner').style.display = 'block';
+
+  const myElo = clampRating(currentProfile.elo);
+  try {
+    const { data, error } = await sb
+      .from('matchmaking_queue')
+      .upsert({
+        user_id: currentUser.id, nickname: currentProfile.nickname,
+        elo: myElo, status: 'waiting', created_at: new Date().toISOString()
+      }, { onConflict: 'user_id' })
+      .select().maybeSingle();
+    if (error) console.warn('queue insert', error);
+    if (data) online.queueRowId = data.id;
+  } catch (e) { console.warn(e); }
+
+  await tryMatchOpponent(myElo);
+
+  if (online.searching && !online.roomId) {
+    online.searchChannel = sb
+      .channel('mm-queue')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'matchmaking_queue' }, () => {
+        if (online.searching && !online.roomId) tryMatchOpponent(myElo);
+      }).subscribe();
+  }
+
+  online.searchDeadline = Date.now() + 60000;
+  updateMmTimer();
+  online.searchTimerInterval = setInterval(async () => {
+    if (!online.searching) return;
+    updateMmTimer();
+    if (Date.now() >= online.searchDeadline) await cancelMatchmaking(true);
+  }, 500);
+}
+
+function updateMmTimer() {
+  const left = Math.max(0, Math.ceil((online.searchDeadline - Date.now()) / 1000));
+  document.getElementById('mmTimer').textContent = String(left);
+}
+
+async function tryMatchOpponent(myElo) {
+  if (!online.searching || online.roomId) return;
+  const { data, error } = await sb
+    .from('matchmaking_queue').select('*')
+    .eq('status', 'waiting')
+    .neq('user_id', currentUser.id)
+    .gte('elo', myElo - 25).lte('elo', myElo + 25)
+    .order('created_at', { ascending: true }).limit(1);
+  if (error) { console.warn('match query', error); return; }
+  if (!data || !data.length) return;
+  const opp = data[0];
+  const roomId = await createRoomForMatch(myElo, opp);
+  if (roomId) {
+    online.searching = false;
+    clearInterval(online.searchTimerInterval);
+    document.getElementById('matchmakingModal').classList.remove('open');
+    await joinRoom(roomId);
+  }
+}
+
+async function createRoomForMatch(myElo, oppRow) {
+  const { data: upd, error: updErr } = await sb
+    .from('matchmaking_queue').update({ status: 'matched' })
+    .eq('id', oppRow.id).eq('status', 'waiting').select().maybeSingle();
+  if (updErr || !upd) return null;
+
+  const { data: room, error: roomErr } = await sb
+    .from('online_rooms')
+    .insert({
+      status: 'active',
+      white_user: currentUser.id, white_nick: currentProfile.nickname, white_elo: myElo,
+      black_user: oppRow.user_id, black_nick: oppRow.nickname, black_elo: oppRow.elo,
+      game_state: JSON.stringify({
+        pieces: createPieces(), turn: 'black', moveCount: 0,
+        lastMove: null, slowCells: [], fastCells: []
+      }),
+      updated_at: new Date().toISOString()
+    })
+    .select().maybeSingle();
+  if (roomErr || !room) { console.warn('room create', roomErr); return null; }
+
+  await sb.from('matchmaking_queue').update({ status: 'matched' }).eq('user_id', currentUser.id);
+  return room.id;
+}
+
+async function cancelMatchmaking(byTimeout) {
+  online.searching = false;
+  clearInterval(online.searchTimerInterval);
+  if (online.searchChannel) {
+    try { await sb.removeChannel(online.searchChannel); } catch (e) {}
+    online.searchChannel = null;
+  }
+  if (currentUser) {
+    try { await sb.from('matchmaking_queue').delete().eq('user_id', currentUser.id); } catch (e) {}
+  }
+  document.getElementById('matchmakingModal').classList.remove('open');
+  if (byTimeout) showToast('Соперник не найден, попробуйте снова');
+}
+
+function showToast(msg) {
+  let el = document.getElementById('toastEl');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'toastEl';
+    el.style.cssText = `
+      position:fixed; left:50%; bottom:80px; transform:translateX(-50%);
+      background:#25252b; color:#f3f4f6; border:1px solid #3a3a44;
+      padding:14px 20px; border-radius:14px; font-size:14px; font-weight:600;
+      z-index:200; max-width:90%; text-align:center; box-shadow:0 10px 30px rgba(0,0,0,.6);
+      transition: opacity .25s ease;
+    `;
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+  el.style.opacity = '1';
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.style.opacity = '0'; }, 3200);
+}
+
+async function joinRoom(roomId) {
+  online.roomId = roomId;
+  online.oppLeftHandled = false;
+
+  const { data: room, error } = await sb
+    .from('online_rooms').select('*').eq('id', roomId).maybeSingle();
+  if (error || !room) { console.warn('join room', error); return; }
+
+  if (room.white_user === currentUser.id) {
+    online.myColor = 'white';
+    online.opponent = { userId: room.black_user, nickname: room.black_nick, elo: room.black_elo };
+  } else {
+    online.myColor = 'black';
+    online.opponent = { userId: room.white_user, nickname: room.white_nick, elo: room.white_elo };
+  }
+
+  let gs;
+  try { gs = JSON.parse(room.game_state); }
+  catch (e) { gs = { pieces: createPieces(), turn: 'black', moveCount: 0 }; }
+
+  state.onlineMode = true;
+  state.myColor = online.myColor;
+  state.pieces = gs.pieces;
+  state.turn = gs.turn;
+  state.moveCount = gs.moveCount || 0;
+  state.lastMove = gs.lastMove || null;
+  state.slowCells = gs.slowCells || [];
+  state.fastCells = gs.fastCells || [];
+  state.selectedId = null;
+  state.validMoves = [];
+  state.gameOver = false;
+  state.aiThinking = false;
+  state.history = [];
+  online.matchActive = true;
+  online.isMyTurn = state.turn === state.myColor;
+
+  document.getElementById('oppInfo').style.display = 'flex';
+  document.getElementById('oppName').textContent = online.opponent.nickname;
+  document.getElementById('oppElo').textContent = 'Рейтинг: ' + online.opponent.elo;
+  document.getElementById('oppSide').textContent =
+    online.myColor === 'white' ? 'Вы играете белыми' : 'Вы играете чёрными';
+
+  showGameScreen();
+  updateLabels();
+  render();
+
+  online.roomChannel = sb
+    .channel('room-' + roomId)
+    .on('postgres_changes', {
+      event: 'UPDATE', schema: 'public', table: 'online_rooms',
+      filter: `id=eq.${roomId}`
+    }, (payload) => handleRoomUpdate(payload.new))
+    .subscribe();
+
+  startHeartbeat();
+  if (room.status === 'finished') handleRoomUpdate(room);
+}
+
+async function sendOnlineMove(move) {
+  if (!online.roomId || !online.matchActive) return;
+  if (state.turn !== state.myColor) return;
+  if (state.gameOver) return;
+  executeMove(move);
+  if (state.gameOver) { await pushRoomState(true, null); return; }
+  await pushRoomState(false, null);
+}
+
+async function pushRoomState(finished, winnerColor) {
+  if (!online.roomId) return;
+  const gs = {
+    pieces: state.pieces, turn: state.turn, moveCount: state.moveCount,
+    lastMove: state.lastMove, slowCells: state.slowCells, fastCells: state.fastCells
+  };
+  const payload = {
+    game_state: JSON.stringify(gs),
+    updated_at: new Date().toISOString(),
+    last_move_by: currentUser.id
+  };
+  if (finished) { payload.status = 'finished'; payload.winner = winnerColor || 'draw'; }
+  const { error } = await sb.from('online_rooms').update(payload).eq('id', online.roomId);
+  if (error) console.warn('pushRoomState', error);
+}
+
+function handleRoomUpdate(room) {
+  if (!room || !state.onlineMode) return;
+  if (online.oppLeftHandled) return;
+
+  let gs;
+  try { gs = JSON.parse(room.game_state); } catch (e) { return; }
+
+  state.pieces = gs.pieces;
+  state.turn = gs.turn;
+  state.moveCount = gs.moveCount || 0;
+  state.lastMove = gs.lastMove || null;
+  state.slowCells = gs.slowCells || [];
+  state.fastCells = gs.fastCells || [];
+  state.selectedId = null;
+  state.validMoves = [];
+  online.isMyTurn = state.turn === state.myColor;
+  updateLabels();
+  render();
+
+  if (room.status === 'finished') { handleOnlineGameOver(room.winner); return; }
+  if (room.status === 'aborted' || room.status === 'opponent_left') { handleOpponentLeft(); return; }
+}
+
+async function handleOnlineGameOver(winner) {
+  if (state.gameOver) return;
+  state.gameOver = true;
+  render();
+
+  const playerWon = winner === state.myColor;
+  const draw = winner === 'draw';
+  const endEmoji = document.getElementById('endEmoji');
+  const endTitle = document.getElementById('endTitle');
+  const endDesc = document.getElementById('endDesc');
+
+  if (draw) {
+    endEmoji.textContent = '🤝'; endTitle.textContent = 'Ничья';
+    endDesc.textContent = 'Онлайн-партия завершена вничью.';
+  } else if (playerWon) {
+    endEmoji.textContent = '🏆'; endTitle.textContent = 'Победа!';
+    endDesc.textContent = 'Вы обыграли соперника в онлайне.';
+  } else {
+    endEmoji.textContent = '💀'; endTitle.textContent = 'Поражение';
+    endDesc.textContent = 'Соперник оказался сильнее.';
+  }
+
+  if (!draw && currentProfile && !isGuest) {
+    const moves = state.moveCount;
+    const myMajors = state.pieces.filter(p => p.color === state.myColor && p.type !== 'wall').length;
+    const delta = computeRatingDelta(playerWon, moves, myMajors, 5, true);
+    currentProfile.elo = clampRating(currentProfile.elo + delta);
+    await saveProfile(currentUser.id, currentProfile);
+    endDesc.textContent += ` (${delta >= 0 ? '+' : ''}${delta} рейтинга)`;
+  }
+
+  document.getElementById('endModal').classList.add('open');
+  refreshLeaderboardIfOpen();
+  stopHeartbeat();
+}
+
+function handleOpponentLeft() {
+  if (online.oppLeftHandled) return;
+  online.oppLeftHandled = true;
+  online.matchActive = false;
+  stopHeartbeat();
+
+  state.gameOver = true;
+  render();
+
+  const endEmoji = document.getElementById('endEmoji');
+  const endTitle = document.getElementById('endTitle');
+  const endDesc = document.getElementById('endDesc');
+  endEmoji.textContent = '🏆'; endTitle.textContent = 'Победа!';
+  endDesc.textContent = 'Соперник покинул игру — техническая победа.';
+
+  if (currentProfile && !isGuest) {
+    const delta = 20;
+    currentProfile.elo = clampRating(currentProfile.elo + delta);
+    saveProfile(currentUser.id, currentProfile).then(() => refreshLeaderboardIfOpen());
+    endDesc.textContent += ` (+${delta} рейтинга)`;
+  }
+  document.getElementById('endModal').classList.add('open');
+}
+
+async function notifyOnlineGameOver(winnerColor) {
+  if (!online.roomId) return;
+  await pushRoomState(true, winnerColor);
+}
+
+function startHeartbeat() {
+  stopHeartbeat();
+  online.heartbeatInterval = setInterval(async () => {
+    if (!online.roomId || !online.matchActive) return;
+    await sb.from('online_rooms').update({ updated_at: new Date().toISOString() }).eq('id', online.roomId);
+  }, 5000);
+}
+
+function stopHeartbeat() {
+  if (online.heartbeatInterval) {
+    clearInterval(online.heartbeatInterval);
+    online.heartbeatInterval = null;
+  }
+}
+
+async function leaveOnlineRoom() {
+  if (online.roomChannel) {
+    try { await sb.removeChannel(online.roomChannel); } catch (e) {}
+    online.roomChannel = null;
+  }
+  stopHeartbeat();
+  if (online.roomId && currentUser) {
+    try {
+      await sb.from('online_rooms')
+        .update({
+          status: 'opponent_left',
+          winner: online.myColor === 'white' ? 'black' : 'white',
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', online.roomId).eq('status', 'active');
+    } catch (e) {}
+  }
+  online.roomId = null;
+  online.matchActive = false;
+  state.onlineMode = false;
+  state.myColor = null;
+  document.getElementById('oppInfo').style.display = 'none';
+}
+
+window.addEventListener('beforeunload', () => {
+  if (online.roomId && online.matchActive) {
+    try {
+      sb.from('online_rooms')
+        .update({ status: 'opponent_left', winner: online.myColor === 'white' ? 'black' : 'white' })
+        .eq('id', online.roomId).then(() => {});
+    } catch (e) {}
+  }
+});
+
+function closeAllModals() {
+  document.querySelectorAll('.modal-bg.open').forEach(el => el.classList.remove('open'));
+  document.querySelectorAll('.sheet-bg.open').forEach(el => el.classList.remove('open'));
+}
+
+function setupEventListeners() {
+  document.getElementById('btnGoogle').addEventListener('click', signInGoogle);
+  document.getElementById('btnYandex').addEventListener('click', signInYandex);
+
   document.getElementById('btnGoRegister').addEventListener('click', () => {
     document.getElementById('authLanding').classList.add('hidden');
     document.getElementById('authRegisterForm').classList.remove('hidden');
-    setAuthError('regError', '');
   });
-  document.getElementById('btnBackFromLogin').addEventListener('click', () => {
-    document.getElementById('authLoginForm').classList.add('hidden');
-    document.getElementById('authLanding').classList.remove('hidden');
+  document.getElementById('btnGoLogin').addEventListener('click', () => {
+    document.getElementById('authLanding').classList.add('hidden');
+    document.getElementById('authLoginForm').classList.remove('hidden');
   });
   document.getElementById('btnBackFromRegister').addEventListener('click', () => {
     document.getElementById('authRegisterForm').classList.add('hidden');
     document.getElementById('authLanding').classList.remove('hidden');
   });
-
-  document.getElementById('btnGoogle').addEventListener('click', signInGoogle);
-  document.getElementById('btnYandex').addEventListener('click', signInYandex);
+  document.getElementById('btnBackFromLogin').addEventListener('click', () => {
+    document.getElementById('authLoginForm').classList.add('hidden');
+    document.getElementById('authLanding').classList.remove('hidden');
+  });
   document.getElementById('btnRegisterSubmit').addEventListener('click', signUpEmail);
   document.getElementById('btnLoginSubmit').addEventListener('click', signInEmail);
 
-  // Гость
   document.getElementById('btnGuest').addEventListener('click', () => {
-    isGuest = true;
-    guestMatchPlayed = false;
-    currentUser = null;
-    currentProfile = null;
-    hideAuthScreen();
-    showMainMenu();
+    isGuest = true; currentUser = null; currentProfile = null;
+    hideAuthScreen(); showMainMenu();
   });
 
-  // Главное меню
-  document.getElementById('btnPlay').addEventListener('click', () => {
-    startNewGame();
-  });
-  document.getElementById('btnLogout').addEventListener('click', signOut);
   document.getElementById('btnProfileLogout').addEventListener('click', signOut);
+  document.getElementById('btnLogout').addEventListener('click', signOut);
 
   document.getElementById('btnSquare1').addEventListener('click', () => {
-    if (isGuest) {
-      alert('Онлайн-игра доступна после регистрации.');
-      return;
-    }
-    alert('Онлайн-режим скоро появится!');
-  });
-  document.getElementById('btnSquare2').addEventListener('click', () => {
-    if (isGuest) {
-      alert('Рейтинг доступен после регистрации.');
-      return;
-    }
-    alert('Рейтинг скоро появится!');
+    if (isGuest) return;
+    startMatchmaking();
   });
 
-  // Игровой экран
+  document.getElementById('btnSquare2').addEventListener('click', () => {
+    if (isGuest) return;
+    openLeaderboard();
+  });
+  document.getElementById('btnLeaderboardClose').addEventListener('click', closeLeaderboard);
+  document.getElementById('leaderboardModal').addEventListener('click', (e) => {
+    if (e.target.id === 'leaderboardModal') closeLeaderboard();
+  });
+
+  document.getElementById('btnMmCancel').addEventListener('click', () => cancelMatchmaking(false));
+  document.getElementById('btnWaitCancel').addEventListener('click', () => {
+    document.getElementById('waitOppModal').classList.remove('open');
+  });
+
+  document.getElementById('btnPlay').addEventListener('click', () => {
+    state.onlineMode = false; startNewGame(); showGameScreen();
+  });
+
   document.getElementById('btnGameBack').addEventListener('click', () => {
+    if (state.onlineMode) leaveOnlineRoom();
     showMainMenu();
   });
-  document.getElementById('btnGameNew').addEventListener('click', () => {
-    resetGame();
-  });
 
-  // Шторки
   document.getElementById('btnDifficulty').addEventListener('click', () => {
-    renderDifficultyList();
+    buildDifficultyList();
     document.getElementById('difficultySheetBg').classList.add('open');
   });
   document.getElementById('difficultySheetBg').addEventListener('click', (e) => {
-    if (e.target.id === 'difficultySheetBg')
-      document.getElementById('difficultySheetBg').classList.remove('open');
+    if (e.target.id === 'difficultySheetBg') e.currentTarget.classList.remove('open');
   });
 
   document.getElementById('btnMode').addEventListener('click', () => {
-    renderModeList();
+    buildModeList();
     document.getElementById('modeSheetBg').classList.add('open');
   });
   document.getElementById('modeSheetBg').addEventListener('click', (e) => {
-    if (e.target.id === 'modeSheetBg')
-      document.getElementById('modeSheetBg').classList.remove('open');
+    if (e.target.id === 'modeSheetBg') e.currentTarget.classList.remove('open');
   });
 
-  // Модалка завершения
+  document.getElementById('btnGameNew').addEventListener('click', () => {
+    if (state.onlineMode) { leaveOnlineRoom(); showMainMenu(); return; }
+    startNewGame();
+  });
+
   document.getElementById('btnEndNew').addEventListener('click', () => {
     document.getElementById('endModal').classList.remove('open');
-    resetGame();
+    if (state.onlineMode) { leaveOnlineRoom(); showMainMenu(); return; }
+    startNewGame();
   });
   document.getElementById('btnEndMenu').addEventListener('click', () => {
     document.getElementById('endModal').classList.remove('open');
+    if (state.onlineMode) leaveOnlineRoom();
     showMainMenu();
   });
 
-  // Модалка гостя
   document.getElementById('btnGuestRegister').addEventListener('click', () => {
     document.getElementById('guestModal').classList.remove('open');
     showAuthScreen();
@@ -2697,25 +3070,93 @@ function initApp() {
   });
   document.getElementById('btnGuestClose').addEventListener('click', () => {
     document.getElementById('guestModal').classList.remove('open');
-    showMainMenu();
   });
 
-  // Задачи дня
-  document.getElementById('btnPuzzleBack').addEventListener('click', () => {
-    document.getElementById('puzzleScreen').classList.remove('show');
-    showMainMenu();
-  });
-  document.getElementById('btnPuzzleNext').addEventListener('click', () => {
-    puzzleState.taskIndex++;
-    loadPuzzleTask(puzzleState.taskIndex);
-  });
+  document.getElementById('btnPuzzleBack').addEventListener('click', showMainMenu);
+}
 
-  // Проверка сессии (авто-вход)
+function init() {
+  initGrid();
+  setupEventListeners();
+  buildDifficultyList();
+  buildModeList();
+  document.getElementById('difficultyValue').textContent = 'Mr. Wall · 1550';
+  document.getElementById('modeValue').textContent = 'За чёрных';
   checkSession();
 }
 
-document.addEventListener('DOMContentLoaded', initApp);
+init();
 
-</script>
-</body>
-</html>
+/* ============================================================
+   SQL ДЛЯ SUPABASE (выполнить в SQL Editor)
+   ============================================================
+
+create table if not exists public.games (
+  user_id uuid primary key,
+  game_data text not null default '{}'
+);
+
+create table if not exists public.matchmaking_queue (
+  id bigserial primary key,
+  user_id uuid not null unique,
+  nickname text not null,
+  elo int not null,
+  status text not null default 'waiting',
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.online_rooms (
+  id bigserial primary key,
+  status text not null default 'active',
+  white_user uuid,
+  white_nick text,
+  white_elo int,
+  black_user uuid,
+  black_nick text,
+  black_elo int,
+  game_state text not null default '{}',
+  winner text,
+  last_move_by uuid,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.games enable row level security;
+alter table public.matchmaking_queue enable row level security;
+alter table public.online_rooms enable row level security;
+
+drop policy if exists "games_read_all" on public.games;
+create policy "games_read_all" on public.games for select using (true);
+
+drop policy if exists "games_upsert_self" on public.games;
+create policy "games_upsert_self" on public.games for insert with check (auth.uid() = user_id);
+
+drop policy if exists "games_update_self" on public.games;
+create policy "games_update_self" on public.games for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+drop policy if exists "queue_read_all" on public.matchmaking_queue;
+create policy "queue_read_all" on public.matchmaking_queue for select using (true);
+
+drop policy if exists "queue_insert_self" on public.matchmaking_queue;
+create policy "queue_insert_self" on public.matchmaking_queue for insert with check (auth.uid() = user_id);
+
+drop policy if exists "queue_update_self" on public.matchmaking_queue;
+create policy "queue_update_self" on public.matchmaking_queue for update using (true) with check (true);
+
+drop policy if exists "queue_delete_self" on public.matchmaking_queue;
+create policy "queue_delete_self" on public.matchmaking_queue for delete using (auth.uid() = user_id);
+
+drop policy if exists "rooms_read_all" on public.online_rooms;
+create policy "rooms_read_all" on public.online_rooms for select using (true);
+
+drop policy if exists "rooms_insert_all" on public.online_rooms;
+create policy "rooms_insert_all" on public.online_rooms for insert with check (auth.uid() is not null);
+
+drop policy if exists "rooms_update_all" on public.online_rooms;
+create policy "rooms_update_all" on public.online_rooms for update using (true) with check (true);
+
+alter publication supabase_realtime add table public.matchmaking_queue;
+alter publication supabase_realtime add table public.online_rooms;
+
+create index if not exists idx_queue_status_elo on public.matchmaking_queue (status, elo);
+create index if not exists idx_rooms_status on public.online_rooms (status);
+*/
