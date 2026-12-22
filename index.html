@@ -861,7 +861,7 @@
   </div>
 </div>
 
-<!-- Модалка завершения игры (бот / PvP) -->
+<!-- Модалка завершения игры -->
 <div class="modal-bg" id="endModal">
   <div class="modal-panel">
     <div style="font-size:42px;" id="endEmoji">🏆</div>
@@ -872,7 +872,7 @@
   </div>
 </div>
 
-<!-- Модалка гостя после пробной партии -->
+<!-- Модалка гостя -->
 <div class="modal-bg guest-modal" id="guestModal">
   <div class="modal-panel">
     <div style="font-size:42px;">🎉</div>
@@ -889,7 +889,7 @@
   </div>
 </div>
 
-<!-- ===== ОНЛАЙН: ПОИСК СОПЕРНИКА ===== -->
+<!-- ОНЛАЙН: ПОИСК СОПЕРНИКА -->
 <div class="matchmaking-screen" id="matchmakingScreen">
   <div class="mm-title">Поиск соперника</div>
   <div class="mm-spinner"></div>
@@ -905,7 +905,7 @@
   <button class="mm-cancel-btn" id="btnMatchingCancel">Отмена</button>
 </div>
 
-<!-- ===== ТАБЛИЦА ЛИДЕРОВ ===== -->
+<!-- ТАБЛИЦА ЛИДЕРОВ -->
 <div class="modal-bg" id="leaderboardModal">
   <div class="leaderboard-panel">
     <h3>🏆 Таблица лидеров (Топ-25)</h3>
@@ -916,7 +916,7 @@
   </div>
 </div>
 
-<!-- ===== ОНЛАЙН: СОПЕРНИК НЕ НАЙДЕН ===== -->
+<!-- ОНЛАЙН: СОПЕРНИК НЕ НАЙДЕН -->
 <div class="modal-bg" id="searchTimeoutModal">
   <div class="modal-panel">
     <div style="font-size:42px;">⏳</div>
@@ -926,7 +926,7 @@
   </div>
 </div>
 
-<!-- ===== ОНЛАЙН: РЕЗУЛЬТАТ МАТЧА ===== -->
+<!-- ОНЛАЙН: РЕЗУЛЬТАТ -->
 <div class="modal-bg" id="onlineEndModal">
   <div class="modal-panel">
     <div style="font-size:42px;" id="onlineEndEmoji">🏆</div>
@@ -936,7 +936,7 @@
   </div>
 </div>
 
-<!-- ===== ОНЛАЙН: ПОДТВЕРЖДЕНИЕ СДАЧИ ===== -->
+<!-- ОНЛАЙН: СДАТЬСЯ -->
 <div class="modal-bg" id="resignConfirmModal">
   <div class="modal-panel">
     <div style="font-size:42px;">🚩</div>
@@ -951,7 +951,7 @@
 'use strict';
 
 /* ============================================================
-   SUPABASE КОНФИГ (ваши ключи — не менять)
+   SUPABASE КОНФИГ
    ============================================================ */
 const SUPABASE_URL = 'https://ettvamborgtexvkjmrxm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable__Hpb2WfxdF3C4qxKjGifRA_KqZQpaWB';
@@ -961,14 +961,14 @@ const TABLE = 'games';
 const COLUMN = 'game_data';
 
 /* ============================================================
-   ГЛОБАЛЬНЫЕ ЛИМИТЫ РЕЙТИНГА
+   РЕЙТИНГ
    ============================================================ */
 const ELO_START = 100;
 const ELO_MIN   = 0;
 const ELO_MAX   = 3500;
 const ELO_RANGE = 25;
 const MM_TIMEOUT = 60;
-const CLOCK_TOTAL_MS = 7 * 60 * 1000; // 7 минут
+const CLOCK_TOTAL_MS = 7 * 60 * 1000;
 
 function clampElo(v) {
   if (typeof v !== 'number' || !isFinite(v)) v = ELO_START;
@@ -976,14 +976,13 @@ function clampElo(v) {
 }
 
 /* ============================================================
-   СОСТОЯНИЕ ПОЛЬЗОВАТЕЛЯ
+   СОСТОЯНИЕ
    ============================================================ */
 let currentUser = null;
 let currentProfile = null;
 let isGuest = false;
 let guestMatchPlayed = false;
 
-/* Онлайн-состояние */
 let online = {
   active: false,
   roomId: null,
@@ -1008,35 +1007,24 @@ let online = {
 };
 
 /* ============================================================
-   УТИЛИТЫ ПРОФИЛЯ
+   ПРОФИЛЬ
    ============================================================ */
 async function loadProfile(userId) {
-  const { data, error } = await sb
-    .from(TABLE)
-    .select(COLUMN)
-    .eq('user_id', userId)
-    .maybeSingle();
-
+  const { data, error } = await sb.from(TABLE).select(COLUMN).eq('user_id', userId).maybeSingle();
   if (error) { console.warn('loadProfile error', error); return null; }
   if (!data) return null;
-
   try {
     const p = JSON.parse(data[COLUMN]);
     if (typeof p.elo !== 'number') p.elo = ELO_START;
     p.elo = clampElo(p.elo);
     return p;
-  } catch (e) {
-    console.warn('parse profile error', e);
-    return null;
-  }
+  } catch (e) { console.warn('parse profile error', e); return null; }
 }
 
 async function saveProfile(userId, profile) {
   profile.elo = clampElo(profile.elo);
   const payload = { user_id: userId, [COLUMN]: JSON.stringify(profile) };
-  const { error } = await sb
-    .from(TABLE)
-    .upsert(payload, { onConflict: 'user_id' });
+  const { error } = await sb.from(TABLE).upsert(payload, { onConflict: 'user_id' });
   if (error) console.warn('saveProfile error', error);
 }
 
@@ -1100,12 +1088,8 @@ async function signUpEmail() {
 
   setAuthError('regError', 'Создаём аккаунт...', true);
   const { data, error } = await sb.auth.signUp({ email, password: pass });
-
   if (error) { setAuthError('regError', error.message); return; }
-  if (!data.user) {
-    setAuthError('regError', 'Проверьте почту для подтверждения.');
-    return;
-  }
+  if (!data.user) { setAuthError('regError', 'Проверьте почту для подтверждения.'); return; }
 
   await createProfileIfNeeded(data.user, nickname);
   setAuthError('regError', 'Готово! Входим...', true);
@@ -1115,22 +1099,16 @@ async function signUpEmail() {
     setAuthError('regError', 'Подтвердите email, затем войдите.', true);
     return;
   }
-
   await enterAfterAuth(data.user);
 }
 
 async function signInEmail() {
   const email = document.getElementById('loginEmail').value.trim();
   const pass = document.getElementById('loginPass').value;
-
-  if (!email || !pass) {
-    setAuthError('loginError', 'Введите Email и пароль.');
-    return;
-  }
+  if (!email || !pass) { setAuthError('loginError', 'Введите Email и пароль.'); return; }
 
   setAuthError('loginError', 'Входим...', true);
   const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
-
   if (error) { setAuthError('loginError', error.message); return; }
   if (data.user) await enterAfterAuth(data.user);
 }
@@ -1145,9 +1123,6 @@ async function signOut() {
   showAuthScreen();
 }
 
-/* ============================================================
-   ВХОД В АККАУНТ
-   ============================================================ */
 async function enterAfterAuth(user) {
   currentUser = user;
   currentProfile = await createProfileIfNeeded(user);
@@ -1249,7 +1224,7 @@ function showGameScreen() {
 }
 
 /* ============================================================
-   ИГРОВАЯ ЛОГИКА (правила — без изменений)
+   ИГРОВАЯ ЛОГИКА (как в исходнике)
    ============================================================ */
 const CFG = {
   ROWS: 10,
@@ -2437,7 +2412,7 @@ function updateOnlineBadges() {
 }
 
 /* ============================================================
-   ХОДЫ
+   ХОДЫ (как в исходнике)
    ============================================================ */
 function onCellClick(r, c) {
   if (state.gameOver || state.aiThinking) return;
@@ -2485,15 +2460,11 @@ function executeMove(mv, local) {
   const moverColor = actor.color;
   state.turn = moverColor === 'black' ? 'white' : 'black';
 
-  if (state.isOnline) {
-    online.activeClock = state.turn;
-  }
+  if (state.isOnline) online.activeClock = state.turn;
 
   render();
 
-  if (state.isOnline && local) {
-    pushOnlineState();
-  }
+  if (state.isOnline && local) pushOnlineState();
 
   const win = checkWinner();
   if (win) return;
@@ -2514,18 +2485,9 @@ function executeMove(mv, local) {
 }
 
 function checkWinner() {
-  if (majorOnFinish(state.pieces, 'white')) {
-    endGame('white');
-    return true;
-  }
-  if (majorOnFinish(state.pieces, 'black')) {
-    endGame('black');
-    return true;
-  }
-  if (!anyMajor(state.pieces)) {
-    endGame('draw');
-    return true;
-  }
+  if (majorOnFinish(state.pieces, 'white')) { endGame('white'); return true; }
+  if (majorOnFinish(state.pieces, 'black')) { endGame('black'); return true; }
+  if (!anyMajor(state.pieces)) { endGame('draw'); return true; }
   return false;
 }
 
@@ -2545,8 +2507,7 @@ function endGame(winnerColor) {
 
   if (state.modeId === 'pvp') {
     if (winnerColor === 'draw') {
-      emoji.textContent = '🤝';
-      title.textContent = 'Ничья';
+      emoji.textContent = '🤝'; title.textContent = 'Ничья';
       desc.textContent = 'Все крупные фигуры уничтожены.';
     } else {
       emoji.textContent = '🏆';
@@ -2556,29 +2517,22 @@ function endGame(winnerColor) {
   } else {
     const playerColor = state.modeId === 'white' ? 'white' : 'black';
     if (winnerColor === 'draw') {
-      emoji.textContent = '🤝';
-      title.textContent = 'Ничья';
+      emoji.textContent = '🤝'; title.textContent = 'Ничья';
       desc.textContent = 'Все крупные фигуры уничтожены.';
     } else if (winnerColor === playerColor) {
-      emoji.textContent = '🏆';
-      title.textContent = 'Победа!';
+      emoji.textContent = '🏆'; title.textContent = 'Победа!';
       desc.textContent = 'Вы провели фигуру на последнюю горизонталь.';
     } else {
-      emoji.textContent = '😔';
-      title.textContent = 'Поражение';
+      emoji.textContent = '😔'; title.textContent = 'Поражение';
       desc.textContent = 'Бот провёл фигуру на последнюю горизонталь.';
     }
   }
-
   modal.classList.add('open');
-
-  if (isGuest && !guestMatchPlayed) {
-    guestMatchPlayed = true;
-  }
+  if (isGuest && !guestMatchPlayed) guestMatchPlayed = true;
 }
 
 /* ============================================================
-   УПРАВЛЕНИЕ МЕНЮ / ИГРОЙ
+   КНОПКИ
    ============================================================ */
 document.getElementById('btnGoLogin').addEventListener('click', () => {
   document.getElementById('authLanding').classList.add('hidden');
@@ -2727,7 +2681,7 @@ function buildModeSheet() {
 }
 
 /* ============================================================
-   НОВАЯ ЛОКАЛЬНАЯ ПАРТИЯ
+   НОВАЯ ПАРТИЯ
    ============================================================ */
 function startNewGame() {
   state.isOnline = false;
@@ -2775,17 +2729,14 @@ function startNewGame() {
 }
 
 /* ============================================================
-   ТАБЛИЦА ЛИДЕРОВ (ТОП-25)
+   ТАБЛИЦА ЛИДЕРОВ
    ============================================================ */
 async function loadLeaderboard() {
   const list = document.getElementById('leaderboardList');
   list.innerHTML = '<div class="lb-loading">Загрузка…</div>';
 
   try {
-    const { data, error } = await sb
-      .from(TABLE)
-      .select('user_id, ' + COLUMN);
-
+    const { data, error } = await sb.from(TABLE).select('user_id, ' + COLUMN);
     if (error) throw error;
 
     const rows = [];
@@ -2798,7 +2749,7 @@ async function loadLeaderboard() {
           nickname: String(p.nickname),
           elo: clampElo(typeof p.elo === 'number' ? p.elo : ELO_START)
         });
-      } catch (e) { /* skip */ }
+      } catch (e) {}
     }
 
     rows.sort((a, b) => b.elo - a.elo);
@@ -2850,7 +2801,7 @@ document.getElementById('leaderboardModal').addEventListener('click', (e) => {
 });
 
 /* ============================================================
-   ОНЛАЙН: РЕАЛЬНЫЙ МАТЧМЕЙКИНГ
+   ОНЛАЙН: МАТЧМЕЙКИНГ
    ============================================================ */
 document.getElementById('btnSquare1').addEventListener('click', () => {
   if (isGuest) return;
@@ -2871,9 +2822,7 @@ async function startMatchmaking() {
   document.getElementById('mmTimer').classList.remove('warn');
 
   online.mmSeconds = MM_TIMEOUT;
-
   await enqueueMatchmaking(myId, myElo);
-
   listenQueueRealtime(myId);
 
   clearInterval(online.mmInterval);
@@ -2882,13 +2831,11 @@ async function startMatchmaking() {
     const t = document.getElementById('mmTimer');
     t.textContent = String(Math.max(0, online.mmSeconds));
     if (online.mmSeconds <= 10) t.classList.add('warn');
-
     if (online.mmSeconds <= 0) {
       stopMatchmaking(false);
       document.getElementById('searchTimeoutModal').classList.add('open');
       return;
     }
-
     await checkIfMatched(myId);
     await tryFindOpponent(myId, myElo);
   }, 1000);
@@ -2896,7 +2843,6 @@ async function startMatchmaking() {
 
 async function enqueueMatchmaking(userId, myElo) {
   await sb.from('matchmaking_queue').delete().eq('user_id', userId);
-
   const { data, error } = await sb.from('matchmaking_queue').insert({
     user_id: userId,
     nickname: (currentProfile && currentProfile.nickname) ? currentProfile.nickname : 'Player',
@@ -2907,7 +2853,6 @@ async function enqueueMatchmaking(userId, myElo) {
 
   if (error) { console.warn('enqueue error', error); return; }
   if (data && data[0]) online.mmQueueId = data[0].id;
-
   await tryFindOpponent(userId, myElo);
 }
 
@@ -2916,8 +2861,7 @@ function listenQueueRealtime(myId) {
     try { sb.removeChannel(online.mmChannel); } catch (e) {}
     online.mmChannel = null;
   }
-  const ch = sb
-    .channel('queue-' + myId)
+  const ch = sb.channel('queue-' + myId)
     .on('postgres_changes',
       { event: 'UPDATE', schema: 'public', table: 'matchmaking_queue', filter: `user_id=eq.${myId}` },
       async (payload) => {
@@ -2929,17 +2873,12 @@ function listenQueueRealtime(myId) {
           await enterRoomById(row.room_id, myId);
         }
       }
-    )
-    .subscribe();
+    ).subscribe();
   online.mmChannel = ch;
 }
 
 async function checkIfMatched(myId) {
-  const { data, error } = await sb
-    .from('matchmaking_queue')
-    .select('*')
-    .eq('user_id', myId)
-    .maybeSingle();
+  const { data, error } = await sb.from('matchmaking_queue').select('*').eq('user_id', myId).maybeSingle();
   if (error || !data) return;
   if (data.status === 'matched' && data.room_id) {
     clearInterval(online.mmInterval);
@@ -2950,8 +2889,7 @@ async function checkIfMatched(myId) {
 }
 
 async function tryFindOpponent(myId, myElo) {
-  const { data, error } = await sb
-    .from('matchmaking_queue')
+  const { data, error } = await sb.from('matchmaking_queue')
     .select('*')
     .eq('status', 'waiting')
     .neq('user_id', myId)
@@ -2964,20 +2902,16 @@ async function tryFindOpponent(myId, myElo) {
 
   for (const opp of data) {
     if (opp.user_id === myId) continue;
-    const diff = Math.abs(opp.elo - myElo);
-    if (diff > ELO_RANGE) continue;
-
+    if (Math.abs(opp.elo - myElo) > ELO_RANGE) continue;
     const claimed = await claimQueueRow(opp.id);
     if (!claimed) continue;
-
     await hostCreateRoom(myId, myElo, opp);
     return;
   }
 }
 
 async function claimQueueRow(rowId) {
-  const { data, error } = await sb
-    .from('matchmaking_queue')
+  const { data, error } = await sb.from('matchmaking_queue')
     .update({ status: 'matching' })
     .eq('id', rowId)
     .eq('status', 'waiting')
@@ -3026,13 +2960,8 @@ async function hostCreateRoom(myId, myElo, opp) {
   if (roomErr) { console.warn('hostCreateRoom insert error', roomErr); return; }
 
   const now = new Date().toISOString();
-  await sb.from('matchmaking_queue').update({
-    status: 'matched', room_id: roomId, matched_at: now
-  }).eq('user_id', myId);
-
-  await sb.from('matchmaking_queue').update({
-    status: 'matched', room_id: roomId, matched_at: now
-  }).eq('user_id', opp.user_id);
+  await sb.from('matchmaking_queue').update({ status: 'matched', room_id: roomId, matched_at: now }).eq('user_id', myId);
+  await sb.from('matchmaking_queue').update({ status: 'matched', room_id: roomId, matched_at: now }).eq('user_id', opp.user_id);
 
   clearInterval(online.mmInterval);
   online.mmInterval = null;
@@ -3045,7 +2974,6 @@ function stopMatchmaking(found) {
   clearInterval(online.mmInterval);
   online.mmInterval = null;
   document.getElementById('matchmakingScreen').classList.remove('show');
-
   if (online.mmQueueId && !found && currentUser) {
     sb.from('matchmaking_queue').delete().eq('user_id', currentUser.id).then(() => {});
   }
@@ -3056,9 +2984,7 @@ function stopMatchmaking(found) {
   }
 }
 
-document.getElementById('btnMatchingCancel').addEventListener('click', () => {
-  stopMatchmaking(false);
-});
+document.getElementById('btnMatchingCancel').addEventListener('click', () => stopMatchmaking(false));
 document.getElementById('btnSearchTimeoutOk').addEventListener('click', () => {
   document.getElementById('searchTimeoutModal').classList.remove('open');
 });
@@ -3067,11 +2993,7 @@ document.getElementById('btnSearchTimeoutOk').addEventListener('click', () => {
    ОНЛАЙН: ВХОД В КОМНАТУ
    ============================================================ */
 async function enterRoomById(roomId, myId) {
-  const { data: room, error } = await sb
-    .from('game_rooms')
-    .select('*')
-    .eq('id', roomId)
-    .maybeSingle();
+  const { data: room, error } = await sb.from('game_rooms').select('*').eq('id', roomId).maybeSingle();
   if (error || !room) { alert('Не удалось загрузить комнату.'); return; }
 
   const myColor = room.white_id === myId ? 'white' : 'black';
@@ -3101,14 +3023,7 @@ async function enterOnlineRoom(room, myColor, oppId, oppElo) {
   let payload = null;
   try { payload = JSON.parse(room.board); } catch (e) {}
   if (!payload) {
-    payload = {
-      pieces: createPieces(),
-      slowCells: [],
-      fastCells: [],
-      turn: 'black',
-      moveCount: 0,
-      lastMove: null
-    };
+    payload = { pieces: createPieces(), slowCells: [], fastCells: [], turn: 'black', moveCount: 0, lastMove: null };
   }
 
   state.isOnline = true;
@@ -3148,8 +3063,7 @@ async function enterOnlineRoom(room, myColor, oppId, oppElo) {
     (online.oppColor === 'white' ? 'Белые' : 'Чёрные') + ' · ' + online.oppElo;
   document.getElementById('myTimerName').textContent =
     (currentProfile && currentProfile.nickname) ? currentProfile.nickname : 'Вы';
-  document.getElementById('myTimerColor').textContent =
-    (myColor === 'white' ? 'Белые' : 'Чёрные');
+  document.getElementById('myTimerColor').textContent = (myColor === 'white' ? 'Белые' : 'Чёрные');
 
   initGrid();
   updateLabels();
@@ -3161,23 +3075,15 @@ async function enterOnlineRoom(room, myColor, oppId, oppElo) {
   startClockLoop();
 }
 
-/* ============================================================
-   ОНЛАЙН: REALTIME-КАНАЛ КОМНАТЫ
-   ============================================================ */
 function subscribeRoom(roomId) {
   if (online.channel) {
     try { sb.removeChannel(online.channel); } catch (e) {}
     online.channel = null;
   }
 
-  const ch = sb
-    .channel('room-' + roomId)
-    .on('broadcast', { event: 'move' }, (payload) => {
-      handleRemoteMove(payload.payload);
-    })
-    .on('broadcast', { event: 'game_end' }, (payload) => {
-      handleRemoteEnd(payload.payload);
-    })
+  const ch = sb.channel('room-' + roomId)
+    .on('broadcast', { event: 'move' }, (payload) => handleRemoteMove(payload.payload))
+    .on('broadcast', { event: 'game_end' }, (payload) => handleRemoteEnd(payload.payload))
     .on('broadcast', { event: 'clock_sync' }, (payload) => {
       if (payload && payload.clocks) {
         online.clocks = payload.clocks;
@@ -3190,12 +3096,9 @@ function subscribeRoom(roomId) {
       { event: 'UPDATE', schema: 'public', table: 'game_rooms', filter: `id=eq.${roomId}` },
       (payload) => {
         const row = payload.new;
-        if (row && row.status === 'finished') {
-          handleRemoteEndFromRow(row);
-        }
+        if (row && row.status === 'finished') handleRemoteEndFromRow(row);
       }
-    )
-    .subscribe();
+    ).subscribe();
 
   online.channel = ch;
 }
@@ -3261,14 +3164,12 @@ function handleRemoteMove(payload) {
 
   render();
   renderClocks();
-
   checkWinner();
 }
 
 function handleRemoteEnd(payload) {
   if (!state.isOnline || online.matchFinished) return;
-  const winner = payload && payload.winner;
-  finishOnlineGame(winner, payload && payload.reason);
+  finishOnlineGame(payload && payload.winner, payload && payload.reason);
 }
 
 function handleRemoteEndFromRow(row) {
@@ -3277,24 +3178,20 @@ function handleRemoteEndFromRow(row) {
 }
 
 /* ============================================================
-   ОНЛАЙН: ТАЙМЕРЫ 07:00
+   ОНЛАЙН: ТАЙМЕРЫ
    ============================================================ */
 function startClockLoop() {
   clearInterval(online.clockTimer);
   online.clockTimer = setInterval(() => {
     if (!state.isOnline || state.gameOver || online.matchFinished) return;
-
     const now = Date.now();
     const dt = now - online.lastSyncAt;
     online.lastSyncAt = now;
-
     const active = online.activeClock;
     if (active === 'white' || active === 'black') {
       online.clocks[active] = Math.max(0, online.clocks[active] - dt);
     }
-
     renderClocks();
-
     if (online.clocks[active] <= 0) {
       const loser = active;
       const winner = loser === 'white' ? 'black' : 'white';
@@ -3312,22 +3209,16 @@ function fmtClock(ms) {
 
 function renderClocks() {
   if (!state.isOnline) return;
-
   const myC = state.myColor;
   const oppC = online.oppColor;
-
   const myMs = online.clocks[myC];
   const oppMs = online.clocks[oppC];
-
   const myClockEl = document.getElementById('myTimerClock');
   const oppClockEl = document.getElementById('oppTimerClock');
-
   myClockEl.textContent = fmtClock(myMs);
   oppClockEl.textContent = fmtClock(oppMs);
-
   myClockEl.classList.toggle('active', online.activeClock === myC);
   oppClockEl.classList.toggle('active', online.activeClock === oppC);
-
   myClockEl.classList.toggle('low', myMs <= 60 * 1000);
   oppClockEl.classList.toggle('low', oppMs <= 60 * 1000);
 }
@@ -3342,20 +3233,15 @@ document.getElementById('btnResign').addEventListener('click', () => {
 document.getElementById('btnResignConfirmYes').addEventListener('click', async () => {
   document.getElementById('resignConfirmModal').classList.remove('open');
   if (!state.isOnline || state.gameOver) return;
-  await resignOnline();
+  if (online.matchFinished) return;
+  await finishOnlineGame(online.oppColor, 'Сдача');
 });
 document.getElementById('btnResignConfirmNo').addEventListener('click', () => {
   document.getElementById('resignConfirmModal').classList.remove('open');
 });
 
-async function resignOnline() {
-  if (!state.isOnline || online.matchFinished) return;
-  const winner = online.oppColor;
-  await finishOnlineGame(winner, 'Сдача');
-}
-
 /* ============================================================
-   ОНЛАЙН: ЗАВЕРШЕНИЕ, РЕЙТИНГ
+   ОНЛАЙН: ЗАВЕРШЕНИЕ И РЕЙТИНГ
    ============================================================ */
 async function finishOnlineGame(winnerColor, reason) {
   if (online.matchFinished) return;
@@ -3390,7 +3276,6 @@ async function finishOnlineGame(winnerColor, reason) {
 
 async function applyOnlineRatingResult(iWon, winnerColor, reason) {
   if (!currentUser || !currentProfile) return;
-
   const oldElo = clampElo(currentProfile.elo);
   let delta = 0;
 
@@ -3398,15 +3283,12 @@ async function applyOnlineRatingResult(iWon, winnerColor, reason) {
     const moves = state.moveCount;
     const myMajorsAlive = state.pieces.filter(p => p.color === state.myColor && p.type !== 'wall').length;
     const startMajors = Math.max(1, online.piecesAtStart);
-
     let bonus = 0;
     if (moves <= 30) bonus += 8;
     else if (moves <= 45) bonus += 4;
-
     const aliveRatio = myMajorsAlive / startMajors;
     if (aliveRatio >= 0.8) bonus += 7;
     else if (aliveRatio >= 0.5) bonus += 4;
-
     bonus = Math.max(5, Math.min(15, bonus));
     delta = 20 + bonus;
   } else if (iWon === false) {
@@ -3415,9 +3297,7 @@ async function applyOnlineRatingResult(iWon, winnerColor, reason) {
     else if (moves <= 35) delta = -20;
     else if (moves <= 50) delta = -15;
     else delta = -10;
-  } else {
-    delta = 0;
-  }
+  } else delta = 0;
 
   const newElo = clampElo(oldElo + delta);
   currentProfile.elo = newElo;
@@ -3426,8 +3306,8 @@ async function applyOnlineRatingResult(iWon, winnerColor, reason) {
   const emoji = document.getElementById('onlineEndEmoji');
   const title = document.getElementById('onlineEndTitle');
   const desc = document.getElementById('onlineEndDesc');
-
   const reasonText = reason ? (' · ' + reason) : '';
+
   if (iWon === true) {
     emoji.textContent = '🏆';
     title.textContent = 'Победа!';
@@ -3454,10 +3334,8 @@ document.getElementById('btnOnlineEndMenu').addEventListener('click', async () =
 
 async function leaveOnlineMatch(technicalLoss) {
   if (!online.active) { showMainMenu(); return; }
-
   if (technicalLoss && !online.matchFinished) {
-    const winner = state.oppColor;
-    await finishOnlineGame(winner, 'Соперник покинул матч');
+    await finishOnlineGame(state.oppColor, 'Соперник покинул матч');
     return;
   }
   await leaveOnlineSilently();
@@ -3469,15 +3347,8 @@ async function leaveOnlineSilently() {
   online.clockTimer = null;
   clearInterval(online.mmInterval);
   online.mmInterval = null;
-
-  if (online.channel) {
-    try { sb.removeChannel(online.channel); } catch (e) {}
-    online.channel = null;
-  }
-  if (online.mmChannel) {
-    try { sb.removeChannel(online.mmChannel); } catch (e) {}
-    online.mmChannel = null;
-  }
+  if (online.channel) { try { sb.removeChannel(online.channel); } catch (e) {} online.channel = null; }
+  if (online.mmChannel) { try { sb.removeChannel(online.mmChannel); } catch (e) {} online.mmChannel = null; }
   if (currentUser) {
     try { await sb.from('matchmaking_queue').delete().eq('user_id', currentUser.id); } catch (e) {}
   }
