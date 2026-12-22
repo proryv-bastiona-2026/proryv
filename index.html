@@ -34,7 +34,6 @@
 
   .container { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 12px; }
 
-  /* ===== СТАРТОВЫЙ ЭКРАН ===== */
   .auth-screen {
     position: fixed; inset: 0; z-index: 100;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -112,7 +111,6 @@
     font-size: 11px; color: var(--muted); margin-top: 2px;
   }
 
-  /* ===== ГЛАВНОЕ МЕНЮ ===== */
   .main-menu {
     position: fixed; inset: 0; z-index: 90;
     display: none;
@@ -212,7 +210,6 @@
     cursor: pointer; text-decoration: underline; padding: 6px;
   }
 
-  /* ===== ИГРОВОЙ ЭКРАН ===== */
   .game-screen {
     position: fixed; inset: 0; z-index: 80;
     display: none;
@@ -318,7 +315,6 @@
   .ctrl-btn.grey { background: var(--card); color: var(--text); border: 1px solid var(--border); }
   .ctrl-btn .ctrl-value { font-size: 13px; font-weight: 600; opacity: .85; }
 
-  /* ===== ШТОРКА ===== */
   .sheet-bg {
     position: fixed; inset: 0; z-index: 96;
     background: rgba(10,11,14,.7);
@@ -392,7 +388,6 @@
     padding: 13px; font-size: 15px; font-weight: 700; cursor: pointer; width: 100%;
   }
 
-  /* ===== ЗАДАЧИ ДНЯ ===== */
   .puzzle-screen {
     position: fixed; inset: 0; z-index: 85;
     display: none;
@@ -511,7 +506,6 @@
   .puzzle-piece-slot .piece-svg.tall { width: 92%; height: 92%; }
   .puzzle-piece-slot .piece-svg.flipped { transform: rotate(180deg); }
 
-  /* Модалка гостя */
   .guest-modal .modal-panel h3 { color: var(--yellow); }
   .guest-modal .feature-list {
     text-align: left; font-size: 13px; color: #d1d5db;
@@ -521,7 +515,6 @@
   .guest-modal .feature-list li { list-style: none; display: flex; gap: 8px; align-items: flex-start; }
   .guest-modal .feature-list .ico { color: var(--yellow); font-weight: 900; }
 
-  /* ===== ОНЛАЙН-РЕЖИМ: ПОИСК СОПЕРНИКА ===== */
   .matchmaking-screen {
     position: fixed; inset: 0; z-index: 97;
     display: none; flex-direction: column; align-items: center; justify-content: center;
@@ -551,7 +544,6 @@
   }
   .mm-range-info b { color: var(--yellow); }
 
-  /* ===== ТАБЛИЦА ЛИДЕРОВ ===== */
   .leaderboard-panel {
     background: var(--card); border: 1px solid var(--border); border-radius: 18px;
     padding: 20px 16px 16px; width: 100%; max-width: 380px;
@@ -577,7 +569,6 @@
   .lb-empty { text-align: center; font-size: 13px; color: var(--muted); padding: 24px 8px; }
   .lb-loading { text-align: center; font-size: 13px; color: var(--muted); padding: 24px 8px; }
 
-  /* ===== ОНЛАЙН-МАТЧ: ДОП. ПАНЕЛЬ ===== */
   .online-top-badge {
     display: none; align-items: center; justify-content: center; gap: 6px;
     background: rgba(74,222,128,.12); border: 1px solid #166534;
@@ -647,7 +638,6 @@
 </style>
 </head>
 <body>
-<!-- ===== СТАРТОВЫЙ ЭКРАН ===== -->
 <div class="auth-screen" id="authScreen">
   <div class="auth-content" id="authLanding">
     <div class="auth-title">Прорыв</div>
@@ -705,7 +695,6 @@
   </div>
 </div>
 
-<!-- ===== ГЛАВНОЕ МЕНЮ ===== -->
 <div class="main-menu" id="mainMenu">
   <div class="profile-bar">
     <div class="profile-info">
@@ -743,7 +732,6 @@
   <button class="menu-logout" id="btnLogout">Выйти из аккаунта</button>
 </div>
 
-<!-- ===== ИГРОВОЙ ЭКРАН ===== -->
 <div class="game-screen" id="gameScreen">
   <div class="game-header">
     <button class="game-back-btn" id="btnGameBack">← Меню</button>
@@ -818,7 +806,6 @@
   </div>
 </div>
 
-<!-- ===== ЭКРАН ЗАДАЧ ДНЯ ===== -->
 <div class="puzzle-screen" id="puzzleScreen">
   <button class="puzzle-back-btn" id="btnPuzzleBack">← Меню</button>
   <div class="puzzle-title">Задачи дня</div>
@@ -843,7 +830,6 @@
   <button class="puzzle-next-btn" id="btnPuzzleNext">Дальше</button>
 </div>
 
-<!-- ===== ШТОРКА СЛОЖНОСТИ ===== -->
 <div class="sheet-bg" id="difficultySheetBg">
   <div class="sheet">
     <div class="sheet-grip"></div>
@@ -852,7 +838,6 @@
   </div>
 </div>
 
-<!-- ===== ШТОРКА РЕЖИМА ===== -->
 <div class="sheet-bg grey-sheet" id="modeSheetBg">
   <div class="sheet">
     <div class="sheet-grip"></div>
@@ -861,7 +846,6 @@
   </div>
 </div>
 
-<!-- Модалка завершения игры -->
 <div class="modal-bg" id="endModal">
   <div class="modal-panel">
     <div style="font-size:42px;" id="endEmoji">🏆</div>
@@ -872,7 +856,6 @@
   </div>
 </div>
 
-<!-- Модалка гостя -->
 <div class="modal-bg guest-modal" id="guestModal">
   <div class="modal-panel">
     <div style="font-size:42px;">🎉</div>
@@ -889,7 +872,6 @@
   </div>
 </div>
 
-<!-- ОНЛАЙН: ПОИСК СОПЕРНИКА -->
 <div class="matchmaking-screen" id="matchmakingScreen">
   <div class="mm-title">Поиск соперника</div>
   <div class="mm-spinner"></div>
@@ -905,7 +887,6 @@
   <button class="mm-cancel-btn" id="btnMatchingCancel">Отмена</button>
 </div>
 
-<!-- ТАБЛИЦА ЛИДЕРОВ -->
 <div class="modal-bg" id="leaderboardModal">
   <div class="leaderboard-panel">
     <h3>🏆 Таблица лидеров (Топ-25)</h3>
@@ -916,7 +897,6 @@
   </div>
 </div>
 
-<!-- ОНЛАЙН: СОПЕРНИК НЕ НАЙДЕН -->
 <div class="modal-bg" id="searchTimeoutModal">
   <div class="modal-panel">
     <div style="font-size:42px;">⏳</div>
@@ -926,7 +906,6 @@
   </div>
 </div>
 
-<!-- ОНЛАЙН: РЕЗУЛЬТАТ -->
 <div class="modal-bg" id="onlineEndModal">
   <div class="modal-panel">
     <div style="font-size:42px;" id="onlineEndEmoji">🏆</div>
@@ -936,7 +915,6 @@
   </div>
 </div>
 
-<!-- ОНЛАЙН: СДАТЬСЯ -->
 <div class="modal-bg" id="resignConfirmModal">
   <div class="modal-panel">
     <div style="font-size:42px;">🚩</div>
@@ -950,9 +928,6 @@
 <script>
 'use strict';
 
-/* ============================================================
-   SUPABASE КОНФИГ
-   ============================================================ */
 const SUPABASE_URL = 'https://ettvamborgtexvkjmrxm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable__Hpb2WfxdF3C4qxKjGifRA_KqZQpaWB';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -960,9 +935,6 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const TABLE = 'games';
 const COLUMN = 'game_data';
 
-/* ============================================================
-   РЕЙТИНГ
-   ============================================================ */
 const ELO_START = 100;
 const ELO_MIN   = 0;
 const ELO_MAX   = 3500;
@@ -975,9 +947,6 @@ function clampElo(v) {
   return Math.max(ELO_MIN, Math.min(ELO_MAX, Math.round(v)));
 }
 
-/* ============================================================
-   СОСТОЯНИЕ
-   ============================================================ */
 let currentUser = null;
 let currentProfile = null;
 let isGuest = false;
@@ -1006,9 +975,6 @@ let online = {
   lastSyncAt: 0
 };
 
-/* ============================================================
-   ПРОФИЛЬ
-   ============================================================ */
 async function loadProfile(userId) {
   const { data, error } = await sb.from(TABLE).select(COLUMN).eq('user_id', userId).maybeSingle();
   if (error) { console.warn('loadProfile error', error); return null; }
@@ -1042,9 +1008,6 @@ async function createProfileIfNeeded(user, nickname) {
   return profile;
 }
 
-/* ============================================================
-   АВТОРИЗАЦИЯ
-   ============================================================ */
 function setAuthError(id, msg, ok = false) {
   const el = document.getElementById(id);
   if (!el) return;
@@ -1154,9 +1117,6 @@ sb.auth.onAuthStateChange(async (event, session) => {
   }
 });
 
-/* ============================================================
-   ЭКРАНЫ
-   ============================================================ */
 function showAuthScreen() {
   document.getElementById('authScreen').classList.remove('hidden');
   document.getElementById('authLanding').classList.remove('hidden');
@@ -1223,9 +1183,6 @@ function showGameScreen() {
   document.getElementById('puzzleScreen').classList.remove('show');
 }
 
-/* ============================================================
-   ИГРОВАЯ ЛОГИКА (как в исходнике)
-   ============================================================ */
 const CFG = {
   ROWS: 10,
   COLS: 6,
@@ -1345,7 +1302,7 @@ function generateTestCells() {
     for (let c = 0; c < CFG.COLS; c++)
       allGreen.push({ r, c });
   shuffle(allGreen);
-  const greens = allGreen.slice(0, 4);
+  const greens = allGreen.slice(0, 2);
 
   const allYellow = [];
   for (let r = 2; r <= 7; r++) {
@@ -1361,7 +1318,7 @@ function generateTestCells() {
   const yellows = [];
   let row7Count = 0;
   for (const p of yellowCandidates) {
-    if (yellows.length >= 6) break;
+    if (yellows.length >= 3) break;
     if (p.r === 7) { if (row7Count >= 1) continue; row7Count++; }
     yellows.push(p);
   }
@@ -2195,14 +2152,6 @@ function chooseAiMove(aiColor) {
   return null;
 }
 
-/* >>> ЧАСТЬ 2 БУДЕТ ДАЛЬШЕ: рендер, клики, ходы человека, ИИ-ход,
-       задачи дня, онлайн-логика и все обработчики событий. <<< */
-</script>
-</body>
-</html>
-/* ============================================================
-   РЕНДЕР ДОСКИ
-   ============================================================ */
 const gridEl = document.getElementById('boardGrid');
 const layerEl = document.getElementById('piecesLayer');
 const ranksEl = document.getElementById('ranksCol');
@@ -2210,17 +2159,18 @@ const filesEl = document.getElementById('filesRow');
 
 function isBoardFlipped() {
   if (state.isOnline) return online.myColor === 'black';
-  if (state.modeId === 'white') return false;
-  return true;
+  if (state.modeId === 'black') return false;
+  if (state.modeId === 'white') return true;
+  return false;
 }
 
 function initGrid() {
   gridEl.innerHTML = '';
-  for (let r = 0; r < CFG.ROWS; r++) {
-    for (let c = 0; c < CFG.COLS; c++) {
+  for (let vr = 0; vr < CFG.ROWS; vr++) {
+    for (let vc = 0; vc < CFG.COLS; vc++) {
       const cell = document.createElement('div');
       cell.className = 'cell';
-      cell.addEventListener('click', () => onCellClick(r, c));
+      cell.addEventListener('click', () => onCellClick(vr, vc));
       gridEl.appendChild(cell);
     }
   }
@@ -2390,9 +2340,6 @@ function render() {
   updateLabels();
 }
 
-/* ============================================================
-   КЛИКИ И ХОДЫ
-   ============================================================ */
 function onCellClick(vr, vc) {
   if (state.gameOver || state.aiThinking) return;
   if (state.isOnline && state.turn !== online.myColor) return;
@@ -2453,6 +2400,7 @@ function makeMove(m) {
 
   if (state.isOnline) {
     broadcastOnlineMove(m);
+    updateOnlineTurnUI();
     return;
   }
 
@@ -2540,9 +2488,6 @@ function maybeAiMove() {
   }, 40);
 }
 
-/* ============================================================
-   НОВАЯ ПАРТИЯ / СМЕНА РЕЖИМА И БОТА
-   ============================================================ */
 function startNewGame() {
   state.pieces = createPieces();
   state.turn = 'black';
@@ -2623,9 +2568,6 @@ function renderModeList() {
   });
 }
 
-/* ============================================================
-   ЗАДАЧИ ДНЯ
-   ============================================================ */
 let puzzle = {
   index: 0,
   tasks: [],
@@ -2822,9 +2764,6 @@ function openPuzzleScreen() {
   loadPuzzle(0);
 }
 
-/* ============================================================
-   ОНЛАЙН-РЕЖИМ
-   ============================================================ */
 function showMatchmaking() {
   if (isGuest) return;
   document.getElementById('matchmakingScreen').classList.add('show');
@@ -2880,7 +2819,6 @@ async function startMatchmaking() {
     }
   }, 1000);
 
-  // Простейший матчмейкинг через broadcast-канал
   try {
     const queueId = currentUser ? currentUser.id : 'guest';
     online.mmQueueId = queueId;
@@ -2891,7 +2829,6 @@ async function startMatchmaking() {
     online.mmChannel.on('broadcast', { event: 'join' }, payload => {
       if (!online.mmQueueId) return;
       if (payload && payload.userId && payload.userId !== queueId) {
-        // Нашли соперника
         const roomId = 'room_' + [queueId, payload.userId].sort().join('_');
         const myColor = queueId < payload.userId ? 'black' : 'white';
         stopMatchmakingTimer();
@@ -2987,7 +2924,6 @@ function connectOnlineChannel(roomId) {
     if (payload.fromId === (currentUser ? currentUser.id : null)) return;
 
     const m = payload.move;
-    // Применяем ход соперника
     const next = applyMove(state.pieces, m);
     state.pieces = next;
     state.lastMove = { fromR: m.fromR, fromC: m.fromC, toR: m.toR, toC: m.toC };
@@ -3116,9 +3052,6 @@ function finishOnlineGame(winner) {
   document.getElementById('onlineEndModal').classList.add('open');
 }
 
-/* ============================================================
-   ТАБЛИЦА ЛИДЕРОВ
-   ============================================================ */
 async function loadLeaderboard() {
   const list = document.getElementById('leaderboardList');
   list.innerHTML = '<div class="lb-loading">Загрузка…</div>';
@@ -3168,11 +3101,7 @@ function refreshLeaderboardIfOpen() {
   if (modal && modal.classList.contains('open')) loadLeaderboard();
 }
 
-/* ============================================================
-   ОБРАБОТЧИКИ СОБЫТИЙ
-   ============================================================ */
 function bindEvents() {
-  // Авторизация
   document.getElementById('btnGoogle').addEventListener('click', signInGoogle);
   document.getElementById('btnYandex').addEventListener('click', signInYandex);
 
@@ -3207,7 +3136,6 @@ function bindEvents() {
     showMainMenu();
   });
 
-  // Меню
   document.getElementById('btnPlay').addEventListener('click', () => {
     showGameScreen();
     startNewGame();
@@ -3227,7 +3155,6 @@ function bindEvents() {
     loadLeaderboard();
   });
 
-  // Игровой экран
   document.getElementById('btnGameBack').addEventListener('click', async () => {
     await leaveOnlineSilently();
     state.isOnline = false;
@@ -3249,7 +3176,6 @@ function bindEvents() {
     startNewGame();
   });
 
-  // Закрытие шторок по клику на фон
   document.getElementById('difficultySheetBg').addEventListener('click', e => {
     if (e.target.id === 'difficultySheetBg')
       document.getElementById('difficultySheetBg').classList.remove('open');
@@ -3259,7 +3185,6 @@ function bindEvents() {
       document.getElementById('modeSheetBg').classList.remove('open');
   });
 
-  // Модалка завершения игры
   document.getElementById('btnEndNew').addEventListener('click', () => {
     document.getElementById('endModal').classList.remove('open');
     startNewGame();
@@ -3269,7 +3194,6 @@ function bindEvents() {
     showMainMenu();
   });
 
-  // Модалка гостя
   document.getElementById('btnGuestRegister').addEventListener('click', () => {
     document.getElementById('guestModal').classList.remove('open');
     showAuthScreen();
@@ -3286,7 +3210,6 @@ function bindEvents() {
     document.getElementById('guestModal').classList.remove('open');
   });
 
-  // Матчмейкинг
   document.getElementById('btnMatchingCancel').addEventListener('click', () => {
     stopMatchmakingTimer();
     if (online.mmChannel) {
@@ -3301,7 +3224,6 @@ function bindEvents() {
     document.getElementById('searchTimeoutModal').classList.remove('open');
   });
 
-  // Онлайн-результат
   document.getElementById('btnOnlineEndMenu').addEventListener('click', async () => {
     document.getElementById('onlineEndModal').classList.remove('open');
     await leaveOnlineSilently();
@@ -3309,7 +3231,6 @@ function bindEvents() {
     showMainMenu();
   });
 
-  // Сдача
   document.getElementById('btnResign').addEventListener('click', () => {
     document.getElementById('resignConfirmModal').classList.add('open');
   });
@@ -3328,12 +3249,10 @@ function bindEvents() {
     finishOnlineGame(online.oppColor);
   });
 
-  // Лидерборд
   document.getElementById('btnLeaderboardClose').addEventListener('click', () => {
     document.getElementById('leaderboardModal').classList.remove('open');
   });
 
-  // Задачи дня
   document.getElementById('btnPuzzleBack').addEventListener('click', () => {
     document.getElementById('puzzleScreen').classList.remove('show');
     showMainMenu();
@@ -3343,9 +3262,6 @@ function bindEvents() {
   });
 }
 
-/* ============================================================
-   СТАРТ
-   ============================================================ */
 function boot() {
   bindEvents();
   initGrid();
@@ -3356,3 +3272,6 @@ function boot() {
 }
 
 boot();
+</script>
+</body>
+</html>
