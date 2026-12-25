@@ -817,7 +817,8 @@ const state = {
   snapshots: [],
   bookLineIndex: 0,
   slowCells: [],
-  fastCells: []
+  fastCells: [],
+  myColor: null
 };
 
 let nextId = 1;
@@ -1709,7 +1710,10 @@ const ranksEl = document.getElementById('ranksCol');
 const filesEl = document.getElementById('filesRow');
 
 function isBoardFlipped() {
-  if (state.modeId === 'online') return state.myColor !== 'black';
+  if (state.modeId === 'online') {
+    if (!state.myColor) return false;
+    return state.myColor !== 'black';
+  }
   if (state.modeId === 'white') return false;
   return true;
 }
@@ -1907,8 +1911,6 @@ function render() {
 function onCellClick(vr, vc) {
   if (state.gameOver || state.aiThinking) return;
   if (state.modeId === 'online') {
-    // В онлайне разрешаем клики, если цвет ещё не пришёл (ждём match_start)
-    // либо если сейчас наш ход.
     if (state.myColor && state.turn !== state.myColor) return;
   }
   const humanColor = state.modeId === 'white' ? 'white'
@@ -2022,7 +2024,6 @@ function endGame(emoji, title, desc) {
   document.getElementById('endTitle').textContent = title;
   document.getElementById('endDesc').textContent = desc;
   setTimeout(() => document.getElementById('endModal').classList.add('open'), 300);
-  // Обновление рейтинга в онлайн-режиме обрабатывается в onlineHandleGameOver
 }
 
 function resetGame() {
@@ -2334,7 +2335,6 @@ function joinRoomChannel(roomId, isHost) {
           }, 15000);
         }
       }
-      // Когда оба в комнате — хост запускает игру
       if (online.isHost && ids.length >= 2 && !online.moveSent) {
         online.moveSent = true;
         startOnlineMatchAsHost();
@@ -2392,7 +2392,6 @@ function joinRoomChannel(roomId, isHost) {
       }
     });
 
-  // Если гость — ждём match_start
   if (!isHost) {
     state.pieces = createPieces();
     state.turn = 'black';
@@ -2413,6 +2412,7 @@ function startOnlineMatchAsHost() {
   const oppId = online.oppId;
   const hostIsBlack = myId < oppId;
   online.myColor = hostIsBlack ? 'black' : 'white';
+  state.myColor = online.myColor;
 
   generateTestCells();
   const slow = state.slowCells.map(p => ({ r: p.r, c: p.c }));
@@ -2453,6 +2453,7 @@ function startOnlineMatchAsHost() {
 
 function applyMatchStart(data) {
   online.myColor = (online.myId === data.hostId) ? data.myColor : data.oppColor;
+  state.myColor = online.myColor;
   online.oppId = data.hostId;
   state.slowCells = data.slow || [];
   state.fastCells = data.fast || [];
@@ -2658,6 +2659,7 @@ function leaveRoomChannel() {
   online.oppId = null;
   online.oppOnline = false;
   online.myColor = null;
+  state.myColor = null;
   online.isHost = false;
   online.moveSent = false;
 
