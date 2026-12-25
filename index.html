@@ -611,6 +611,7 @@ function getCurrentUser() {
 
 function setCurrentUser(name) { localStorage.setItem(CURRENT_USER_KEY, name); }
 function clearCurrentUser() { localStorage.removeItem(CURRENT_USER_KEY); }
+
 function updateMenuPoints() {
   const user = getCurrentUser();
   const val = user && typeof user.elo === 'number' ? user.elo : 1000;
@@ -1667,6 +1668,7 @@ function chooseMrRushMove(aiColor) {
   return chooseIterativeMove(aiColor, cfg.maxDepth, cfg.timeMs, 'offensive');
 }
 
+/* ===== Санта: усиленный Mr. Rush ===== */
 function chooseSantaMove(aiColor) {
   const cfg = CFG.difficulties.santa;
   const forced = findForcedWin(aiColor, cfg.maxDepth);
@@ -1740,6 +1742,7 @@ function updateLabels() {
   }
 }
 
+/* ===== Обычные фигуры ===== */
 function pieceSvg(type, color, flipped = false) {
   const black = color === 'black';
   const fill = black ? '#23262f' : '#f8fafc';
@@ -1773,6 +1776,7 @@ function pieceSvg(type, color, flipped = false) {
   </svg>`;
 }
 
+/* ===== Новогодние фигуры (для Санты) ===== */
 function pieceSvgNewYear(type, color, flipped = false) {
   const black = color === 'black';
   const fill = black ? '#23262f' : '#f8fafc';
@@ -1780,6 +1784,7 @@ function pieceSvgNewYear(type, color, flipped = false) {
   const stroke = black ? '#0f1115' : '#334155';
   const cls = `piece-svg ${type !== 'wall' ? 'tall' : ''} ${flipped ? 'flipped' : ''}`;
 
+  // Укрепление -> Подарок
   if (type === 'wall') {
     return `<svg viewBox="0 0 100 100" class="${cls}">
       <rect x="22" y="40" width="56" height="42" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="3.5"/>
@@ -1789,27 +1794,37 @@ function pieceSvgNewYear(type, color, flipped = false) {
       <path d="M42 34 Q50 22 58 34" fill="none" stroke="#ef4444" stroke-width="4" stroke-linecap="round"/>
     </svg>`;
   }
+  // Конница -> Олень
   if (type === 'knight') {
     return `<svg viewBox="0 0 100 100" class="${cls}">
       <rect x="22" y="81" width="56" height="9" rx="4" fill="${shade}" stroke="${stroke}" stroke-width="3.5"/>
       <path d="M28 81 L30 56 L38 42 L44 30 L52 22 L60 26 L66 22 L70 30 L64 34 L68 44 L74 56 L72 81 Z"
             fill="${fill}" stroke="${stroke}" stroke-width="3.5" stroke-linejoin="round"/>
+      <!-- Рога -->
       <path d="M44 30 L34 18 L40 14" fill="none" stroke="${stroke}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
       <path d="M44 30 L36 24" fill="none" stroke="${stroke}" stroke-width="3.5" stroke-linecap="round"/>
       <path d="M60 26 L70 14 L64 10" fill="none" stroke="${stroke}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
       <path d="M60 26 L68 20" fill="none" stroke="${stroke}" stroke-width="3.5" stroke-linecap="round"/>
+      <!-- Красный нос -->
       <circle cx="52" cy="30" r="4" fill="#ef4444"/>
+      <!-- Глаз -->
       <circle cx="58" cy="34" r="2" fill="${stroke}"/>
     </svg>`;
   }
+  // Лучник -> Эльф
   return `<svg viewBox="0 0 100 100" class="${cls}">
     <rect x="22" y="82" width="56" height="9" rx="4" fill="${shade}" stroke="${stroke}" stroke-width="3.5"/>
+    <!-- Тело -->
     <path d="M34 82 L40 44 L60 44 L66 82 Z" fill="${fill}" stroke="${stroke}" stroke-width="3.5" stroke-linejoin="round"/>
+    <!-- Голова -->
     <circle cx="50" cy="30" r="11" fill="${fill}" stroke="${stroke}" stroke-width="3.5"/>
+    <!-- Колпак эльфа -->
     <path d="M39 28 L50 8 L61 28 Q50 22 39 28 Z" fill="#16a34a" stroke="${stroke}" stroke-width="3" stroke-linejoin="round"/>
     <circle cx="50" cy="8" r="4" fill="#fbbf24" stroke="${stroke}" stroke-width="2"/>
+    <!-- Уши -->
     <path d="M39 30 L33 26 L38 34 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.5" stroke-linejoin="round"/>
     <path d="M61 30 L67 26 L62 34 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.5" stroke-linejoin="round"/>
+    <!-- Глаз -->
     <circle cx="50" cy="31" r="2" fill="${stroke}"/>
   </svg>`;
 }
@@ -1846,6 +1861,7 @@ function render() {
     }
   }
 
+  // При смене бота (обычный/Санта) пересоздаём все фигуры
   const isSanta = state.botId === 'santa';
   const domMap = new Map();
   Array.from(layerEl.children).forEach(el => domMap.set(Number(el.dataset.id), el));
@@ -1890,7 +1906,11 @@ function render() {
 
 function onCellClick(vr, vc) {
   if (state.gameOver || state.aiThinking) return;
-  if (state.modeId === 'online' && state.turn !== state.myColor) return;
+  if (state.modeId === 'online') {
+    // В онлайне разрешаем клики, если цвет ещё не пришёл (ждём match_start)
+    // либо если сейчас наш ход.
+    if (state.myColor && state.turn !== state.myColor) return;
+  }
   const humanColor = state.modeId === 'white' ? 'white'
                    : state.modeId === 'black' ? 'black'
                    : null;
@@ -2002,6 +2022,7 @@ function endGame(emoji, title, desc) {
   document.getElementById('endTitle').textContent = title;
   document.getElementById('endDesc').textContent = desc;
   setTimeout(() => document.getElementById('endModal').classList.add('open'), 300);
+  // Обновление рейтинга в онлайн-режиме обрабатывается в onlineHandleGameOver
 }
 
 function resetGame() {
@@ -2113,8 +2134,6 @@ let roomChannel = null;
 let onlineSearchTimer = null;
 let onlineSearchEnd = 0;
 let onlinePresenceKey = null;
-let matchStartPayload = null;
-let matchStartTimer = null;
 
 const online = {
   active: false,
@@ -2129,8 +2148,7 @@ const online = {
   myTime: 300,
   oppTime: 300,
   clockTimer: null,
-  lastTick: 0,
-  guestReady: false
+  lastTick: 0
 };
 
 function generateId() {
@@ -2278,8 +2296,6 @@ function joinRoomChannel(roomId, isHost) {
   online.roomId = roomId;
   online.oppOnline = false;
   online.moveSent = false;
-  online.guestReady = false;
-  online.myColor = null;
 
   document.getElementById('searchScreen').classList.remove('show');
   document.getElementById('mainMenu').classList.remove('show');
@@ -2295,18 +2311,6 @@ function joinRoomChannel(roomId, isHost) {
   document.getElementById('oppTimer').textContent = formatTime(300);
   document.getElementById('myTimer').classList.remove('low');
   document.getElementById('oppTimer').classList.remove('low');
-
-  state.pieces = createPieces();
-  state.turn = 'black';
-  state.moveCount = 0;
-  state.history = [];
-  state.snapshots = [state.pieces.map(p => ({ ...p }))];
-  state.lastMove = null;
-  state.selectedId = null;
-  state.validMoves = [];
-  state.slowCells = [];
-  state.fastCells = [];
-  render();
 
   roomChannel = supabaseClient.channel(roomId, {
     config: { presence: { key: online.myId } }
@@ -2330,21 +2334,11 @@ function joinRoomChannel(roomId, isHost) {
           }, 15000);
         }
       }
+      // Когда оба в комнате — хост запускает игру
       if (online.isHost && ids.length >= 2 && !online.moveSent) {
         online.moveSent = true;
         startOnlineMatchAsHost();
       }
-    })
-    .on('broadcast', { event: 'match_request' }, (payload) => {
-      const data = payload.payload;
-      if (!data || data.from === online.myId) return;
-      if (!online.isHost) return;
-      sendMatchStart();
-    })
-    .on('broadcast', { event: 'match_ack' }, (payload) => {
-      const data = payload.payload;
-      if (!data || data.from === online.myId) return;
-      online.guestReady = true;
     })
     .on('broadcast', { event: 'match_start' }, (payload) => {
       const data = payload.payload;
@@ -2395,37 +2389,23 @@ function joinRoomChannel(roomId, isHost) {
     .subscribe(async (status) => {
       if (status === 'SUBSCRIBED') {
         await roomChannel.track({ name: getCurrentUser() ? getCurrentUser().name : 'Игрок' });
-        if (!online.isHost) {
-          roomChannel.send({
-            type: 'broadcast',
-            event: 'match_request',
-            payload: { from: online.myId }
-          });
-        }
       }
     });
-}
-function sendMatchStart() {
-  if (!online.isHost || !roomChannel || !matchStartPayload) return;
-  roomChannel.send({
-    type: 'broadcast',
-    event: 'match_start',
-    payload: matchStartPayload
-  });
-}
 
-function startMatchStartRetry() {
-  if (matchStartTimer) clearInterval(matchStartTimer);
-  let tries = 0;
-  matchStartTimer = setInterval(() => {
-    if (online.guestReady || tries > 14 || !roomChannel) {
-      clearInterval(matchStartTimer);
-      matchStartTimer = null;
-      return;
-    }
-    sendMatchStart();
-    tries++;
-  }, 700);
+  // Если гость — ждём match_start
+  if (!isHost) {
+    state.pieces = createPieces();
+    state.turn = 'black';
+    state.moveCount = 0;
+    state.history = [];
+    state.snapshots = [];
+    state.lastMove = null;
+    state.selectedId = null;
+    state.validMoves = [];
+    state.slowCells = [];
+    state.fastCells = [];
+    render();
+  }
 }
 
 function startOnlineMatchAsHost() {
@@ -2450,12 +2430,11 @@ function startOnlineMatchAsHost() {
 
   online.myTime = 300;
   online.oppTime = 300;
-  online.guestReady = false;
 
   render();
   updateOnlineTimers();
 
-  matchStartPayload = {
+  const payload = {
     myColor: hostIsBlack ? 'black' : 'white',
     oppColor: hostIsBlack ? 'white' : 'black',
     hostId: myId,
@@ -2463,9 +2442,12 @@ function startOnlineMatchAsHost() {
     slow: slow,
     fast: fast
   };
+  roomChannel.send({
+    type: 'broadcast',
+    event: 'match_start',
+    payload: payload
+  });
 
-  sendMatchStart();
-  startMatchStartRetry();
   startOnlineClock();
 }
 
@@ -2488,13 +2470,6 @@ function applyMatchStart(data) {
   render();
   updateOnlineTimers();
   startOnlineClock();
-  if (roomChannel) {
-    roomChannel.send({
-      type: 'broadcast',
-      event: 'match_ack',
-      payload: { from: online.myId }
-    });
-  }
 }
 
 /* ===== Часы ===== */
@@ -2570,10 +2545,8 @@ function onlineSendClockSync() {
 
 function onlineApplyClockSync(data) {
   if (data.from === online.oppId) {
-    const oppTimeFromMsg = data.myTime;
-    const myTimeFromMsg  = data.oppTime;
-    online.oppTime = oppTimeFromMsg;
-    online.myTime  = myTimeFromMsg;
+    online.oppTime = data.myTime;
+    online.myTime = data.oppTime;
     updateOnlineTimers();
   }
 }
@@ -2667,13 +2640,6 @@ function onlineHandleGameOver(iWin, isDraw) {
 }
 
 function leaveRoomChannel() {
-  if (matchStartTimer) {
-    clearInterval(matchStartTimer);
-    matchStartTimer = null;
-  }
-  matchStartPayload = null;
-  online.guestReady = false;
-
   if (online.clockTimer) {
     clearInterval(online.clockTimer);
     online.clockTimer = null;
