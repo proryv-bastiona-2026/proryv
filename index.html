@@ -1711,8 +1711,6 @@ const filesEl = document.getElementById('filesRow');
 
 function isBoardFlipped() {
   if (state.modeId === 'online') {
-    /* Игрок 'white' видит белых СНИЗУ (ряды 9-10), т.е. доска НЕ перевёрнута.
-       Игрок 'black' видит чёрных СНИЗУ (ряды 0-1), т.е. доска ПЕРЕВЁРНУТА. */
     if (!state.myColor) return false;
     return state.myColor === 'black';
   }
@@ -1901,7 +1899,6 @@ function render() {
 function onCellClick(vr, vc) {
   if (state.gameOver || state.aiThinking) return;
 
-  /* Онлайн: строгая очередь хода и запрет на чужие фигуры */
   if (state.modeId === 'online') {
     if (!state.myColor) return;
     if (state.turn !== state.myColor) return;
@@ -1929,7 +1926,6 @@ function onCellClick(vr, vc) {
     return;
   }
 
-  /* Онлайн: выбирать можно только свою фигуру и только в свой ход */
   if (state.modeId === 'online') {
     if (clicked.color !== state.myColor) {
       state.selectedId = null;
@@ -2002,6 +1998,7 @@ function performMove(pieceId, toR, toC, isCapture, fromRemote = false) {
     return;
   }
 
+  /* ПЕРЕКЛЮЧЕНИЕ ОЧЕРЕДИ: после белых — чёрные, после чёрных — белые */
   state.turn = state.turn === 'black' ? 'white' : 'black';
   if (state.turn === 'black') state.moveCount++;
 
@@ -2313,7 +2310,6 @@ function joinRoomChannel(roomId, isHost) {
   document.getElementById('gameScreen').classList.add('show');
 
   document.getElementById('btnResign').style.display = 'block';
-  /* ТАЙМЕРЫ СКРЫТЫ В ОНЛАЙНЕ */
   document.getElementById('onlineTimers').style.display = 'none';
   document.getElementById('btnGameNew').style.display = 'none';
   document.getElementById('btnDifficulty').style.display = 'none';
@@ -2344,11 +2340,9 @@ function joinRoomChannel(roomId, isHost) {
           }, 15000);
         }
       }
-      /* Хост: как только соперник появился и матч ещё не стартовал — жеребьёвка и старт */
       if (online.isHost && online.oppOnline && !online.matchStarted) {
         startOnlineMatchAsHost();
       }
-      /* Хост: если гость ещё не подтвердил старт — повторяем */
       if (online.isHost && online.matchStarted && online.oppOnline && online.pendingMatchStart) {
         sendMatchStartPayload(online.pendingMatchStart);
       }
@@ -2408,7 +2402,7 @@ function joinRoomChannel(roomId, isHost) {
 
   if (!isHost) {
     state.pieces = createPieces();
-    state.turn = 'white'; /* первыми всегда ходят белые */
+    state.turn = 'white';
     state.moveCount = 0;
     state.history = [];
     state.snapshots = [];
@@ -2438,7 +2432,6 @@ function startOnlineMatchAsHost() {
   const oppId = online.oppId;
   if (!oppId) return;
 
-  /* ЖЕРЕБЬЁВКА 50/50: хост случайно выбирает свой цвет */
   const hostColor = Math.random() < 0.5 ? 'white' : 'black';
   const guestColor = hostColor === 'white' ? 'black' : 'white';
 
@@ -2452,7 +2445,7 @@ function startOnlineMatchAsHost() {
   const fast = state.fastCells.map(p => ({ r: p.r, c: p.c }));
 
   state.pieces = createPieces();
-  state.turn = 'white'; /* первыми всегда ходят белые */
+  state.turn = 'white';
   state.moveCount = 0;
   state.history = [];
   state.snapshots = [state.pieces.map(p => ({ ...p }))];
