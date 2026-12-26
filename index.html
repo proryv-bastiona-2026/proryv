@@ -1788,7 +1788,6 @@ function pieceSvgNewYear(type, color, flipped = false) {
   const stroke = black ? '#0f1115' : '#334155';
   const cls = `piece-svg ${type !== 'wall' ? 'tall' : ''} ${flipped ? 'flipped' : ''}`;
 
-  // Укрепление -> Подарок
   if (type === 'wall') {
     return `<svg viewBox="0 0 100 100" class="${cls}">
       <rect x="22" y="40" width="56" height="42" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="3.5"/>
@@ -1798,37 +1797,27 @@ function pieceSvgNewYear(type, color, flipped = false) {
       <path d="M42 34 Q50 22 58 34" fill="none" stroke="#ef4444" stroke-width="4" stroke-linecap="round"/>
     </svg>`;
   }
-  // Конница -> Олень
   if (type === 'knight') {
     return `<svg viewBox="0 0 100 100" class="${cls}">
       <rect x="22" y="81" width="56" height="9" rx="4" fill="${shade}" stroke="${stroke}" stroke-width="3.5"/>
       <path d="M28 81 L30 56 L38 42 L44 30 L52 22 L60 26 L66 22 L70 30 L64 34 L68 44 L74 56 L72 81 Z"
             fill="${fill}" stroke="${stroke}" stroke-width="3.5" stroke-linejoin="round"/>
-      <!-- Рога -->
       <path d="M44 30 L34 18 L40 14" fill="none" stroke="${stroke}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
       <path d="M44 30 L36 24" fill="none" stroke="${stroke}" stroke-width="3.5" stroke-linecap="round"/>
       <path d="M60 26 L70 14 L64 10" fill="none" stroke="${stroke}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
       <path d="M60 26 L68 20" fill="none" stroke="${stroke}" stroke-width="3.5" stroke-linecap="round"/>
-      <!-- Красный нос -->
       <circle cx="52" cy="30" r="4" fill="#ef4444"/>
-      <!-- Глаз -->
       <circle cx="58" cy="34" r="2" fill="${stroke}"/>
     </svg>`;
   }
-  // Лучник -> Эльф
   return `<svg viewBox="0 0 100 100" class="${cls}">
     <rect x="22" y="82" width="56" height="9" rx="4" fill="${shade}" stroke="${stroke}" stroke-width="3.5"/>
-    <!-- Тело -->
     <path d="M34 82 L40 44 L60 44 L66 82 Z" fill="${fill}" stroke="${stroke}" stroke-width="3.5" stroke-linejoin="round"/>
-    <!-- Голова -->
     <circle cx="50" cy="30" r="11" fill="${fill}" stroke="${stroke}" stroke-width="3.5"/>
-    <!-- Колпак эльфа -->
     <path d="M39 28 L50 8 L61 28 Q50 22 39 28 Z" fill="#16a34a" stroke="${stroke}" stroke-width="3" stroke-linejoin="round"/>
     <circle cx="50" cy="8" r="4" fill="#fbbf24" stroke="${stroke}" stroke-width="2"/>
-    <!-- Уши -->
     <path d="M39 30 L33 26 L38 34 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.5" stroke-linejoin="round"/>
     <path d="M61 30 L67 26 L62 34 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.5" stroke-linejoin="round"/>
-    <!-- Глаз -->
     <circle cx="50" cy="31" r="2" fill="${stroke}"/>
   </svg>`;
 }
@@ -1865,7 +1854,6 @@ function render() {
     }
   }
 
-  // При смене бота (обычный/Санта) пересоздаём все фигуры
   const isSanta = state.botId === 'santa';
   const domMap = new Map();
   Array.from(layerEl.children).forEach(el => domMap.set(Number(el.dataset.id), el));
@@ -2134,7 +2122,6 @@ let lobbyChannel = null;
 let roomChannel = null;
 let onlineSearchTimer = null;
 let onlineSearchEnd = 0;
-let onlinePresenceKey = null;
 
 const online = {
   active: false,
@@ -2144,12 +2131,19 @@ const online = {
   oppId: null,
   oppOnline: false,
   oppDisconnectTimer: null,
-  moveSent: false,
   isHost: false,
   myTime: 300,
   oppTime: 300,
   clockTimer: null,
-  lastTick: 0
+  lastTick: 0,
+  /* синхронизация состояния */
+  matchStarted: false,
+  pendingMatchStart: null,
+  lastMoveSeq: 0,
+  resendMatchTimer: null,
+  moveInFlight: false,
+  moveRetryTimer: null,
+  lastSentMove: null
 };
 
 function generateId() {
@@ -2286,7 +2280,7 @@ function cancelOnlineSearch() {
   showMainMenu();
 }
 
-/* ===== Комната ===== */
+/* ===== Комната (ИСПРАВЛЕНО: broadcast self:false, надёжная доставка ходов) ===== */
 
 function joinRoomChannel(roomId, isHost) {
   state.modeId = 'online';
@@ -2296,7 +2290,11 @@ function joinRoomChannel(roomId, isHost) {
   online.isHost = isHost;
   online.roomId = roomId;
   online.oppOnline = false;
-  online.moveSent = false;
+  online.matchStarted = false;
+  online.pendingMatchStart = null;
+  online.lastMoveSeq = 0;
+  online.moveInFlight = false;
+  online.lastSentMove = null;
 
   document.getElementById('searchScreen').classList.remove('show');
   document.getElementById('mainMenu').classList.remove('show');
@@ -2313,8 +2311,12 @@ function joinRoomChannel(roomId, isHost) {
   document.getElementById('myTimer').classList.remove('low');
   document.getElementById('oppTimer').classList.remove('low');
 
+  /* ВАЖНО: broadcast: { self: false } — свои сообщения не обрабатываем */
   roomChannel = supabaseClient.channel(roomId, {
-    config: { presence: { key: online.myId } }
+    config: {
+      broadcast: { self: false },
+      presence: { key: online.myId }
+    }
   });
 
   roomChannel
@@ -2335,21 +2337,57 @@ function joinRoomChannel(roomId, isHost) {
           }, 15000);
         }
       }
-      if (online.isHost && ids.length >= 2 && !online.moveSent) {
-        online.moveSent = true;
+      /* Хост: как только соперник появился и матч ещё не стартовал — шлём match_start */
+      if (online.isHost && online.oppOnline && !online.matchStarted) {
         startOnlineMatchAsHost();
+      }
+      /* Если матч уже стартовал, но у гостя что-то не пришло — хост периодически
+         повторяет match_start, пока гость не подтвердит (через event 'match_ack') */
+      if (online.isHost && online.matchStarted && online.oppOnline && online.pendingMatchStart) {
+        sendMatchStartPayload(online.pendingMatchStart);
       }
     })
     .on('broadcast', { event: 'match_start' }, (payload) => {
       const data = payload.payload;
-      if (online.isHost) return;
+      if (!data) return;
+      if (online.isHost) return; /* хост не должен применять свой же старт */
       applyMatchStart(data);
+      /* Подтверждаем хосту, что гость получил match_start */
+      roomChannel.send({
+        type: 'broadcast',
+        event: 'match_ack',
+        payload: { from: online.myId, room: online.roomId }
+      });
+    })
+    .on('broadcast', { event: 'match_ack' }, (payload) => {
+      const data = payload.payload;
+      if (!data) return;
+      if (online.isHost) {
+        online.pendingMatchStart = null;
+      }
     })
     .on('broadcast', { event: 'move' }, (payload) => {
       const data = payload.payload;
       if (!data) return;
       if (data.from === online.myId) return;
       onlineApplyRemoteMove(data);
+      /* Подтверждаем получение хода */
+      roomChannel.send({
+        type: 'broadcast',
+        event: 'move_ack',
+        payload: { from: online.myId, seq: data.seq }
+      });
+    })
+    .on('broadcast', { event: 'move_ack' }, (payload) => {
+      const data = payload.payload;
+      if (!data) return;
+      if (data.from === online.oppId) {
+        online.moveInFlight = false;
+        if (online.moveRetryTimer) {
+          clearTimeout(online.moveRetryTimer);
+          online.moveRetryTimer = null;
+        }
+      }
     })
     .on('broadcast', { event: 'state_sync' }, (payload) => {
       const data = payload.payload;
@@ -2393,6 +2431,7 @@ function joinRoomChannel(roomId, isHost) {
     });
 
   if (!isHost) {
+    /* Гость: доска создаётся локально, но turn/цвета придут в match_start */
     state.pieces = createPieces();
     state.turn = 'black';
     state.moveCount = 0;
@@ -2403,16 +2442,33 @@ function joinRoomChannel(roomId, isHost) {
     state.validMoves = [];
     state.slowCells = [];
     state.fastCells = [];
+    state.myColor = null;
+    online.myColor = null;
     render();
   }
 }
 
+function sendMatchStartPayload(payload) {
+  if (!roomChannel) return;
+  roomChannel.send({
+    type: 'broadcast',
+    event: 'match_start',
+    payload: payload
+  });
+}
+
 function startOnlineMatchAsHost() {
+  if (online.matchStarted) return;
   const myId = online.myId;
   const oppId = online.oppId;
+  if (!oppId) return;
+
+  /* Детерминированно назначаем цвета: кто первый по строке id — тот чёрный */
   const hostIsBlack = myId < oppId;
   online.myColor = hostIsBlack ? 'black' : 'white';
   state.myColor = online.myColor;
+  state.modeId = 'online';
+  online.matchStarted = true;
 
   generateTestCells();
   const slow = state.slowCells.map(p => ({ r: p.r, c: p.c }));
@@ -2430,31 +2486,32 @@ function startOnlineMatchAsHost() {
 
   online.myTime = 300;
   online.oppTime = 300;
+  online.lastMoveSeq = 0;
 
   render();
   updateOnlineTimers();
 
   const payload = {
-    myColor: hostIsBlack ? 'black' : 'white',
-    oppColor: hostIsBlack ? 'white' : 'black',
     hostId: myId,
     guestId: oppId,
+    hostColor: hostIsBlack ? 'black' : 'white',
+    guestColor: hostIsBlack ? 'white' : 'black',
     slow: slow,
     fast: fast
   };
-  roomChannel.send({
-    type: 'broadcast',
-    event: 'match_start',
-    payload: payload
-  });
+  online.pendingMatchStart = payload;
+  sendMatchStartPayload(payload);
 
   startOnlineClock();
 }
 
 function applyMatchStart(data) {
-  online.myColor = (online.myId === data.hostId) ? data.myColor : data.oppColor;
+  /* Цвета: если я host — беру hostColor, иначе guestColor */
+  const iAmHost = online.myId === data.hostId;
+  online.myColor = iAmHost ? data.hostColor : data.guestColor;
   state.myColor = online.myColor;
-  online.oppId = data.hostId;
+  online.oppId = iAmHost ? data.guestId : data.hostId;
+
   state.slowCells = data.slow || [];
   state.fastCells = data.fast || [];
   state.pieces = createPieces();
@@ -2466,8 +2523,12 @@ function applyMatchStart(data) {
   state.selectedId = null;
   state.validMoves = [];
   state.gameOver = false;
+  online.matchStarted = true;
+  online.lastMoveSeq = 0;
+
   online.myTime = 300;
   online.oppTime = 300;
+
   render();
   updateOnlineTimers();
   startOnlineClock();
@@ -2546,8 +2607,11 @@ function onlineSendClockSync() {
 
 function onlineApplyClockSync(data) {
   if (data.from === online.oppId) {
-    online.oppTime = data.myTime;
-    online.myTime = data.oppTime;
+    /* ИСПРАВЛЕНО: сохраняем промежуточные значения, не затираем */
+    const theirMyTime = data.myTime;
+    const theirOppTime = data.oppTime;
+    online.myTime = theirOppTime;
+    online.oppTime = theirMyTime;
     updateOnlineTimers();
   }
 }
@@ -2555,23 +2619,76 @@ function onlineApplyClockSync(data) {
 /* ===== Ходы по сети ===== */
 
 function onlineSendMove(move) {
-  if (!roomChannel) return;
+  if (!roomChannel || !online.active) return;
+  online.lastMoveSeq++;
+  const seq = online.lastMoveSeq;
+  const payload = {
+    from: online.myId,
+    seq: seq,
+    pieceId: move.pieceId,
+    toR: move.toR,
+    toC: move.toC,
+    capture: move.capture,
+    /* полное состояние после хода — на случай рассинхрона */
+    pieces: state.pieces,
+    turn: state.turn,
+    moveCount: state.moveCount,
+    lastMove: state.lastMove,
+    myTime: online.myTime,
+    oppTime: online.oppTime
+  };
+  online.lastSentMove = payload;
+  online.moveInFlight = true;
+
   roomChannel.send({
     type: 'broadcast',
     event: 'move',
-    payload: {
-      from: online.myId,
-      pieceId: move.pieceId,
-      toR: move.toR,
-      toC: move.toC,
-      capture: move.capture
-    }
+    payload: payload
   });
+
+  /* Перезвон, если ack не пришёл за 1.5с */
+  if (online.moveRetryTimer) clearTimeout(online.moveRetryTimer);
+  online.moveRetryTimer = setTimeout(() => {
+    if (online.moveInFlight && online.lastSentMove === payload) {
+      roomChannel.send({
+        type: 'broadcast',
+        event: 'move',
+        payload: payload
+      });
+      online.moveRetryTimer = setTimeout(() => {
+        online.moveInFlight = false;
+      }, 1500);
+    }
+  }, 1500);
 }
 
 function onlineApplyRemoteMove(data) {
   if (state.gameOver) return;
+  if (!online.matchStarted) return; /* защита: без match_start не применяем */
+
+  /* 1) Применяем сам ход локально (без отправки обратно) */
   performMove(data.pieceId, data.toR, data.toC, data.capture, true);
+
+  /* 2) Синхронизируем очередь хода и счётчик ходов из payload */
+  if (typeof data.turn === 'string') state.turn = data.turn;
+  if (typeof data.moveCount === 'number') state.moveCount = data.moveCount;
+
+  /* 3) Если в payload пришло полное состояние доски — доверяем ему */
+  if (Array.isArray(data.pieces) && data.pieces.length) {
+    state.pieces = data.pieces.map(p => ({ ...p }));
+  }
+  if (data.lastMove) state.lastMove = data.lastMove;
+
+  /* 4) Таймеры: у меня — oppTime из payload, у соперника — myTime */
+  if (typeof data.myTime === 'number') online.myTime = data.oppTime;
+  if (typeof data.oppTime === 'number') online.oppTime = data.myTime;
+
+  /* 5) Перерисовываем доску, чтобы клики по своим фигурам разблокировались */
+  state.selectedId = null;
+  state.validMoves = [];
+  render();
+  updateOnlineTimers();
+  onlineSwitchClock();
 }
 
 function onlineSendState() {
@@ -2649,6 +2766,14 @@ function leaveRoomChannel() {
     clearTimeout(online.oppDisconnectTimer);
     online.oppDisconnectTimer = null;
   }
+  if (online.moveRetryTimer) {
+    clearTimeout(online.moveRetryTimer);
+    online.moveRetryTimer = null;
+  }
+  if (online.resendMatchTimer) {
+    clearInterval(online.resendMatchTimer);
+    online.resendMatchTimer = null;
+  }
   if (roomChannel) {
     try { roomChannel.untrack(); } catch (e) {}
     supabaseClient.removeChannel(roomChannel);
@@ -2661,7 +2786,11 @@ function leaveRoomChannel() {
   online.myColor = null;
   state.myColor = null;
   online.isHost = false;
-  online.moveSent = false;
+  online.matchStarted = false;
+  online.pendingMatchStart = null;
+  online.lastMoveSeq = 0;
+  online.moveInFlight = false;
+  online.lastSentMove = null;
 
   document.getElementById('btnResign').style.display = 'none';
   document.getElementById('onlineTimers').style.display = 'none';
